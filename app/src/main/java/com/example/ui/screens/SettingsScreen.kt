@@ -24,17 +24,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -63,6 +62,7 @@ import coil.compose.AsyncImage
 import com.example.data.local.entity.CatalogueUpdateLogEntity
 import com.example.data.local.entity.DealerSettingsEntity
 import com.example.data.local.entity.QuotationLayoutStyle
+import com.example.data.repository.CatalogueStatusSnapshot
 import com.example.util.IndianCurrencyFormatter
 import com.example.util.RestoreMode
 import java.io.File
@@ -74,13 +74,13 @@ import java.util.Locale
 fun SettingsScreen(
     settings: DealerSettingsEntity,
     manufacturerCount: Int,
+    catalogueStatus: CatalogueStatusSnapshot,
     updateLogs: List<CatalogueUpdateLogEntity>,
-    isUpdatingCatalogue: Boolean,
     isBackupBusy: Boolean,
     onSaveSettings: (DealerSettingsEntity) -> Unit,
     onUpdateLogo: (Uri) -> Unit,
     onRemoveLogo: () -> Unit,
-    onRunCatalogueVerification: () -> Unit,
+    onOpenVehicleCatalogue: () -> Unit,
     onExportBackup: (Uri) -> Unit,
     onRestoreBackup: (Uri, RestoreMode) -> Unit
 ) {
@@ -325,48 +325,42 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Indian Two-Wheeler Catalogue & Optional Online Verification
+            // 3. Indian Two-Wheeler Catalogue (Manual Offline Mode, Future-Sync Ready)
             item {
-                SettingsSectionCard(title = "Two-Wheeler Catalogue ($manufacturerCount Brands)") {
+                val displayBrands = if (catalogueStatus.manufacturerCount > 0) catalogueStatus.manufacturerCount else manufacturerCount
+                SettingsSectionCard(title = "Two-Wheeler Catalogue ($displayBrands Brands)") {
                     Text(
-                        text = settings.lastCatalogueUpdateStatus,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Manual Offline Mode • Catalogue v${catalogueStatus.catalogueVersion}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
                     )
-                    settings.lastCatalogueUpdateMillis?.let { ts ->
+                    if (catalogueStatus.modelCount > 0) {
                         Text(
-                            text = "Last Checked: ${IndianCurrencyFormatter.formatDateTime(ts)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "${catalogueStatus.manufacturerCount} Brands • ${catalogueStatus.modelCount} Models • ${catalogueStatus.variantCount} Variants • ${catalogueStatus.colourCount} Colours stored locally.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
-                        text = "Catalogue verification is optional and never blocks offline quoting or alters saved quotations.",
+                        text = catalogueStatus.statusMessage,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedButton(
-                        onClick = onRunCatalogueVerification,
-                        enabled = !isUpdatingCatalogue,
+                    Button(
+                        onClick = onOpenVehicleCatalogue,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
-                            .testTag("settings_verify_catalogue_button")
+                            .testTag("settings_open_catalogue_button")
                     ) {
-                        if (isUpdatingCatalogue) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Checking Official Portals...")
-                        } else {
-                            Icon(Icons.Default.CloudSync, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Verify Catalogue Online (Optional)")
-                        }
+                        Icon(Icons.Default.TwoWheeler, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Manage Vehicle Catalogue")
                     }
 
                     if (updateLogs.isNotEmpty()) {
                         HorizontalDivider()
-                        Text("Recent Verification Logs", style = MaterialTheme.typography.labelMedium)
+                        Text("Catalogue History", style = MaterialTheme.typography.labelMedium)
                         updateLogs.take(3).forEach { log ->
                             Text(
                                 text = "• ${IndianCurrencyFormatter.formatDateTime(log.timestampMillis)}: ${log.summary}",

@@ -11,8 +11,9 @@ import com.example.data.local.entity.DealerSettingsEntity
 import com.example.data.local.entity.FollowUpEntity
 import com.example.data.local.entity.FollowUpStatus
 import com.example.data.local.entity.QuotationEntity
+import com.example.data.repository.CatalogueStatusSnapshot
+import com.example.data.repository.CatalogueSyncMode
 import com.example.util.BackupRestoreManager
-import com.example.util.CatalogueUpdateManager
 import com.example.util.LocalMediaStorage
 import com.example.util.RestoreMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,8 +64,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val catalogueUpdateLogs: StateFlow<List<CatalogueUpdateLogEntity>> = repository.observeUpdateLogs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _isUpdatingCatalogue = MutableStateFlow(false)
-    val isUpdatingCatalogue: StateFlow<Boolean> = _isUpdatingCatalogue.asStateFlow()
+    private val _catalogueStatus = MutableStateFlow(
+        CatalogueStatusSnapshot(
+            mode = CatalogueSyncMode.MANUAL_OFFLINE_ONLY,
+            catalogueVersion = 1,
+            manufacturerCount = 0,
+            modelCount = 0,
+            variantCount = 0,
+            colourCount = 0,
+            statusMessage = "Catalogue is manually managed offline (no automatic updates active)."
+        )
+    )
+    val catalogueStatus: StateFlow<CatalogueStatusSnapshot> = _catalogueStatus.asStateFlow()
 
     private val _isBackupBusy = MutableStateFlow(false)
     val isBackupBusy: StateFlow<Boolean> = _isBackupBusy.asStateFlow()
@@ -75,6 +86,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             db.ensureSeeded()
+            _catalogueStatus.value = repository.getLocalCatalogueStatus()
+        }
+    }
+
+    fun refreshCatalogueStatus() {
+        viewModelScope.launch {
+            _catalogueStatus.value = repository.getLocalCatalogueStatus()
         }
     }
 
@@ -115,22 +133,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             LocalMediaStorage.deleteLocalFileIfInternal(app, current.logoPath)
             repository.saveSettings(current.copy(logoPath = ""))
             _bannerMessage.value = ActionBannerMessage("Showroom logo removed.")
-        }
-    }
-
-    fun runCatalogueVerification() {
-        if (_isUpdatingCatalogue.value) return
-        viewModelScope.launch {
-            _isUpdatingCatalogue.value = true
-            try {
-                val outcome = CatalogueUpdateManager.runOptionalCatalogueVerification(app, db)
-                _bannerMessage.value = ActionBannerMessage(
-                    text = outcome.message,
-                    isError = !outcome.success
-                )
-            } finally {
-                _isUpdatingCatalogue.value = false
-            }
         }
     }
 

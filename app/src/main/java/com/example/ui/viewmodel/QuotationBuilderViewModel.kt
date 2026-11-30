@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -49,7 +50,7 @@ data class QuotationDraftState(
     val selectedVariant: VehicleVariantEntity? = null,
     val selectedColour: VehicleColourEntity? = null,
 
-    // Snapshotted vehicle labels (always kept in sync on selection or loaded on edit)
+    // Snapshotted vehicle labels (always kept in sync on selection or preserved on edit)
     val manufacturerName: String = "",
     val modelName: String = "",
     val variantName: String = "",
@@ -193,16 +194,38 @@ class QuotationBuilderViewModel(application: Application) : AndroidViewModel(app
     fun loadExistingQuotationForEdit(quotationId: Long) {
         viewModelScope.launch {
             val q = repository.getQuotationById(quotationId) ?: return@launch
-            selectedMfgId.value = null
-            selectedModelId.value = null
-            selectedVariantId.value = null
+            // Attempt non-destructive resolution of parent entities so dropdowns remain populated
+            // while NEVER altering saved quotation snapshots or price values.
+            val allMfgs = repository.observeManufacturers().first()
+            val matchedMfg = allMfgs.firstOrNull { it.name.equals(q.snapshotManufacturer, ignoreCase = true) }
+            val matchedModel = if (matchedMfg != null) {
+                repository.observeModels(matchedMfg.id).first()
+                    .firstOrNull { it.name.equals(q.snapshotModel, ignoreCase = true) }
+            } else null
+            val matchedVariant = if (matchedModel != null) {
+                repository.observeVariants(matchedModel.id).first()
+                    .firstOrNull { it.name.equals(q.snapshotVariant, ignoreCase = true) }
+            } else null
+            val matchedColour = if (matchedVariant != null) {
+                repository.observeColours(matchedVariant.id).first()
+                    .firstOrNull { it.name.equals(q.snapshotColour, ignoreCase = true) }
+            } else null
+
+            selectedMfgId.value = matchedMfg?.id
+            selectedModelId.value = matchedModel?.id
+            selectedVariantId.value = matchedVariant?.id
+
             val validDays = q.validityDateMillis?.let {
                 ((it - q.quotationDateMillis) / 86_400_000L).toInt().coerceAtLeast(1)
             } ?: 7
             _draft.value = QuotationDraftState(
                 editingQuotationId = q.id,
                 quotationNumber = q.quotationNumber,
-                currentStep = 2, // Jump directly to pricing/details or let user navigate steps freely
+                currentStep = 2,
+                selectedManufacturer = matchedMfg,
+                selectedModel = matchedModel,
+                selectedVariant = matchedVariant,
+                selectedColour = matchedColour,
                 manufacturerName = q.snapshotManufacturer,
                 modelName = q.snapshotModel,
                 variantName = q.snapshotVariant,
@@ -273,21 +296,31 @@ class QuotationBuilderViewModel(application: Application) : AndroidViewModel(app
     }
 
     fun selectManufacturer(mfg: ManufacturerEntity) {
+        val changed = _draft.value.selectedManufacturer?.id != mfg.id ||
+            !_draft.value.manufacturerName.equals(mfg.name, ignoreCase = true)
         selectedMfgId.value = mfg.id
-        selectedModelId.value = null
-        selectedVariantId.value = null
-        _draft.update {
-            it.copy(
-                selectedManufacturer = mfg,
-                selectedModel = null,
-                selectedVariant = null,
-                selectedColour = null,
-                manufacturerName = mfg.name,
-                modelName = "",
-                variantName = "",
-                colourName = "",
-                validationError = null
-            )
+        if (changed) {
+            selectedModelId.value = null
+            selectedVariantId.value = null
+            _draft.update {
+                it.copy(
+                    selectedManufacturer = mfg,
+                    selectedModel = null,
+                    selectedVariant = null,
+                    selectedColour = null,
+                    manufacturerName = mfg.name,
+                    modelName = "",
+                    variantName = "",
+                    colourName = "",
+                    colourHex = "#1F2937",
+                    specSummary = "",
+                    vehicleImagePath = "",
+                    vehicleImageUrl = "",
+                    validationError = null
+                )
+            }
+        } else {
+            _draft.update { it.copy(selectedManufacturer = mfg, manufacturerName = mfg.name, validationError = null) }
         }
     }
 
@@ -302,35 +335,54 @@ class QuotationBuilderViewModel(application: Application) : AndroidViewModel(app
             }
             return
         }
+        val changed = _draft.value.selectedModel?.id != model.id ||
+            !_draft.value.modelName.equals(model.name, ignoreCase = true)
         selectedModelId.value = model.id
-        selectedVariantId.value = null
-        _draft.update {
-            it.copy(
-                selectedModel = model,
-                selectedVariant = null,
-                selectedColour = null,
-                modelName = model.name,
-                variantName = "",
-                colourName = "",
-                vehicleType = model.vehicleType,
-                fuelType = model.fuelType,
-                vehicleImagePath = model.localImagePath,
-                vehicleImageUrl = model.imageUrl,
-                validationError = null
-            )
+        if (changed) {
+            selectedVariantId.value = null
+            _draft.update {
+                it.copy(
+                    selectedModel = model,
+                    selectedVariant = null,
+                    selectedColour = null,
+                    modelName = model.name,
+                    variantName = "",
+                    colourName = "",
+                    colourHex = "#1F2937",
+                    specSummary = "",
+                    vehicleType = model.vehicleType,
+                    fuelType = model.fuelType,
+                    vehicleImagePath = model.localImagePath,
+                    vehicleImageUrl = model.imageUrl,
+                    validationError = null
+                )
+            }
+        } else {
+            _draft.update {
+                it.copy(
+                    selectedModel = model,
+                    modelName = model.name,
+                    vehicleType = model.vehicleType,
+                    fuelType = model.fuelType,
+                    validationError = null
+                )
+            }
         }
     }
 
     fun selectVariant(variant: VehicleVariantEntity) {
+        val changed = _draft.value.selectedVariant?.id != variant.id ||
+            !_draft.value.variantName.equals(variant.name, ignoreCase = true)
         selectedVariantId.value = variant.id
         _draft.update {
             it.copy(
                 selectedVariant = variant,
-                selectedColour = null,
+                selectedColour = if (changed) null else it.selectedColour,
                 variantName = variant.name,
-                colourName = "",
+                colourName = if (changed) "" else it.colourName,
+                colourHex = if (changed) "#1F2937" else it.colourHex,
                 specSummary = variant.specSummary,
-                exShowroomInput = if (variant.referenceExShowroomInr > 0) {
+                exShowroomInput = if (changed && variant.referenceExShowroomInr > 0) {
                     variant.referenceExShowroomInr.toLong().toString()
                 } else it.exShowroomInput,
                 validationError = null
@@ -346,11 +398,19 @@ class QuotationBuilderViewModel(application: Application) : AndroidViewModel(app
                 selectedColour = colour,
                 colourName = colour.name,
                 colourHex = colour.hexCode,
-                // Show colour-specific photo if available, else fall back to model photo (never misleading!)
                 vehicleImagePath = colour.localImagePath.ifBlank { modelPath },
                 vehicleImageUrl = colour.imageUrl.ifBlank { modelUrl },
                 validationError = null
             )
+        }
+    }
+
+    fun attachLocalManufacturerLogoFromUri(uri: Uri) {
+        val mfg = _draft.value.selectedManufacturer ?: return
+        viewModelScope.launch {
+            val savedPath = LocalMediaStorage.saveOptimizedImageFromUri(app, uri, "mfg_logo", 512) ?: return@launch
+            repository.updateManufacturerLocalLogo(mfg, savedPath)
+            _draft.update { it.copy(selectedManufacturer = mfg.copy(localLogoPath = savedPath)) }
         }
     }
 
@@ -396,7 +456,6 @@ class QuotationBuilderViewModel(application: Application) : AndroidViewModel(app
                     validationError = null
                 )
             } else {
-                // If permission revoked/declined, clear buyer photo immediately
                 LocalMediaStorage.deleteLocalFileIfInternal(app, it.buyerPhotoPath)
                 it.copy(
                     buyerPhotoPermissionGranted = false,
@@ -446,70 +505,93 @@ class QuotationBuilderViewModel(application: Application) : AndroidViewModel(app
         }
     }
 
-    // Custom Catalogue quick-add inside builder
-    fun addCustomManufacturer(name: String, hasPetrol: Boolean, hasElectric: Boolean, website: String) {
-        if (name.isBlank()) return
+    // Duplicate-safe manual catalogue additions inside Quotation Builder
+    fun addCustomManufacturer(
+        name: String,
+        hasPetrol: Boolean,
+        hasElectric: Boolean,
+        website: String,
+        onResult: (Result<ManufacturerEntity>) -> Unit = {}
+    ) {
         viewModelScope.launch {
-            val id = repository.addCustomManufacturer(name, hasPetrol, hasElectric, website)
-            val added = ManufacturerEntity(
-                id = id,
-                name = name.trim(),
-                hasPetrol = hasPetrol,
-                hasElectric = hasElectric,
-                officialWebsite = website.trim(),
-                isCustom = true
-            )
-            selectManufacturer(added)
+            val result = repository.addCustomManufacturer(name, hasPetrol, hasElectric, website)
+            result.onSuccess { added ->
+                selectManufacturer(added)
+            }.onFailure { err ->
+                _draft.update { it.copy(validationError = err.message) }
+            }
+            onResult(result)
         }
     }
 
-    fun addCustomModel(name: String, vehicleType: String, fuelType: String) {
-        val mfg = _draft.value.selectedManufacturer ?: return
-        if (name.isBlank()) return
+    fun addCustomModel(
+        name: String,
+        vehicleType: String,
+        fuelType: String,
+        onResult: (Result<VehicleModelEntity>) -> Unit = {}
+    ) {
+        val mfg = _draft.value.selectedManufacturer
+        if (mfg == null) {
+            val err = IllegalStateException("Please select a manufacturer first.")
+            _draft.update { it.copy(validationError = err.message) }
+            onResult(Result.failure(err))
+            return
+        }
         viewModelScope.launch {
-            val id = repository.addCustomModel(mfg.id, name, vehicleType, fuelType)
-            val added = VehicleModelEntity(
-                id = id,
-                manufacturerId = mfg.id,
-                name = name.trim(),
-                vehicleType = vehicleType,
-                fuelType = fuelType,
-                isCustom = true
-            )
-            selectModel(added)
+            val result = repository.addCustomModel(mfg.id, name, vehicleType, fuelType)
+            result.onSuccess { added ->
+                selectModel(added)
+            }.onFailure { err ->
+                _draft.update { it.copy(validationError = err.message) }
+            }
+            onResult(result)
         }
     }
 
-    fun addCustomVariant(name: String, exShowroom: Double, spec: String) {
-        val model = _draft.value.selectedModel ?: return
-        if (name.isBlank()) return
+    fun addCustomVariant(
+        name: String,
+        exShowroom: Double,
+        spec: String,
+        onResult: (Result<VehicleVariantEntity>) -> Unit = {}
+    ) {
+        val model = _draft.value.selectedModel
+        if (model == null) {
+            val err = IllegalStateException("Please select a model first.")
+            _draft.update { it.copy(validationError = err.message) }
+            onResult(Result.failure(err))
+            return
+        }
         viewModelScope.launch {
-            val id = repository.addCustomVariant(model.id, name, exShowroom, spec)
-            val added = VehicleVariantEntity(
-                id = id,
-                modelId = model.id,
-                name = name.trim(),
-                referenceExShowroomInr = exShowroom,
-                specSummary = spec.trim(),
-                isCustom = true
-            )
-            selectVariant(added)
+            val result = repository.addCustomVariant(model.id, name, exShowroom, spec)
+            result.onSuccess { added ->
+                selectVariant(added)
+            }.onFailure { err ->
+                _draft.update { it.copy(validationError = err.message) }
+            }
+            onResult(result)
         }
     }
 
-    fun addCustomColour(name: String, hexCode: String) {
-        val variant = _draft.value.selectedVariant ?: return
-        if (name.isBlank()) return
+    fun addCustomColour(
+        name: String,
+        hexCode: String,
+        onResult: (Result<VehicleColourEntity>) -> Unit = {}
+    ) {
+        val variant = _draft.value.selectedVariant
+        if (variant == null) {
+            val err = IllegalStateException("Please select a variant first.")
+            _draft.update { it.copy(validationError = err.message) }
+            onResult(Result.failure(err))
+            return
+        }
         viewModelScope.launch {
-            val id = repository.addCustomColour(variant.id, name, hexCode)
-            val added = VehicleColourEntity(
-                id = id,
-                variantId = variant.id,
-                name = name.trim(),
-                hexCode = hexCode,
-                isCustom = true
-            )
-            selectColour(added)
+            val result = repository.addCustomColour(variant.id, name, hexCode)
+            result.onSuccess { added ->
+                selectColour(added)
+            }.onFailure { err ->
+                _draft.update { it.copy(validationError = err.message) }
+            }
+            onResult(result)
         }
     }
 
@@ -543,7 +625,7 @@ class QuotationBuilderViewModel(application: Application) : AndroidViewModel(app
 
     fun saveAndGeneratePdf(onResult: (Result<QuotationEntity>) -> Unit) {
         val state = _draft.value
-        if (state.isSaving) return // Prevent duplicate records from accidental repeated taps
+        if (state.isSaving) return
 
         val error = validateStep(0) ?: validateStep(1) ?: validateStep(2)
         if (error != null) {

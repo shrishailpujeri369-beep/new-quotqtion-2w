@@ -63,9 +63,11 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NewQuotationScreen
 import com.example.ui.screens.QuotationsScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.VehicleCatalogueScreen
 import com.example.ui.theme.SvanamMotorsTheme
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.QuotationBuilderViewModel
+import com.example.ui.viewmodel.VehicleCatalogueViewModel
 import com.example.util.IndianCurrencyFormatter
 import com.example.util.ShareAndPrintHelper
 import kotlinx.coroutines.delay
@@ -100,7 +102,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SvanamMotorsApp(
     mainViewModel: MainViewModel = viewModel(),
-    builderViewModel: QuotationBuilderViewModel = viewModel()
+    builderViewModel: QuotationBuilderViewModel = viewModel(),
+    catalogueViewModel: VehicleCatalogueViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -126,7 +129,7 @@ fun SvanamMotorsApp(
     val activeCustomers by mainViewModel.activeCustomers.collectAsStateWithLifecycle()
     val manufacturers by builderViewModel.manufacturers.collectAsStateWithLifecycle()
     val updateLogs by mainViewModel.catalogueUpdateLogs.collectAsStateWithLifecycle()
-    val isUpdatingCatalogue by mainViewModel.isUpdatingCatalogue.collectAsStateWithLifecycle()
+    val catalogueStatus by mainViewModel.catalogueStatus.collectAsStateWithLifecycle()
     val isBackupBusy by mainViewModel.isBackupBusy.collectAsStateWithLifecycle()
     val bannerMessage by mainViewModel.bannerMessage.collectAsStateWithLifecycle()
 
@@ -377,15 +380,28 @@ fun SvanamMotorsApp(
                             SettingsScreen(
                                 settings = dealerSettings,
                                 manufacturerCount = manufacturers.size,
+                                catalogueStatus = catalogueStatus,
                                 updateLogs = updateLogs,
-                                isUpdatingCatalogue = isUpdatingCatalogue,
                                 isBackupBusy = isBackupBusy,
                                 onSaveSettings = { mainViewModel.saveDealerSettings(it) },
                                 onUpdateLogo = { mainViewModel.updateDealerLogoFromUri(it) },
                                 onRemoveLogo = { mainViewModel.removeDealerLogo() },
-                                onRunCatalogueVerification = { mainViewModel.runCatalogueVerification() },
+                                onOpenVehicleCatalogue = {
+                                    navController.navigate("vehicle_catalogue") {
+                                        launchSingleTop = true
+                                    }
+                                },
                                 onExportBackup = { mainViewModel.exportBackup(it) },
                                 onRestoreBackup = { uri, mode -> mainViewModel.restoreBackup(uri, mode) }
+                            )
+                        }
+
+                        composable("vehicle_catalogue") {
+                            VehicleCatalogueScreen(
+                                viewModel = catalogueViewModel,
+                                catalogueStatus = catalogueStatus,
+                                onBack = { navController.popBackStack() },
+                                onCatalogueChanged = { mainViewModel.refreshCatalogueStatus() }
                             )
                         }
                     }

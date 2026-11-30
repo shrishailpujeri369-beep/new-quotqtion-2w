@@ -454,4 +454,13 @@ class SvanamRepository(private val db: AppDatabase) {
     suspend fun updateColourLocalPhoto(colour: VehicleColourEntity, localPath: String) {
         catalogueDao.updateColour(colour.copy(localImagePath = localPath))
     }
+
+    suspend fun updateModelAvailability(model: VehicleModelEntity, status: AvailabilityStatus) {
+        catalogueDao.updateModel(
+            model.copy(
+                availabilityStatus = status.name,
+                lastVerifiedDate = todayIso()
+            )
+        )
+    }
 }
