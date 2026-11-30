@@ -2,6 +2,7 @@ package com.example.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.example.data.remote.CatalogueFeedConfig
 
 @Entity(tableName = "dealer_settings")
 data class DealerSettingsEntity(
@@ -20,7 +21,13 @@ data class DealerSettingsEntity(
     val defaultLayout: String = QuotationLayoutStyle.CLASSIC.name,
     val defaultShowFinance: Boolean = false,
     val defaultFollowUpDays: Int = 3,
-    val activeCatalogueVersion: Int = 1,
+    val activeCatalogueVersion: Int = 0,
+    val initialCatalogueDownloaded: Boolean = false,
+    val lastCatalogueCheckMillis: Long? = null,
+    val lastSuccessfulUpdateMillis: Long? = null,
+    val latestRemoteCatalogueVersion: Int? = null,
+    val lastCatalogueErrorMessage: String = "",
+    val activeFeedUrl: String = CatalogueFeedConfig.MANIFEST_URL,
     val lastCatalogueUpdateMillis: Long? = null,
-    val lastCatalogueUpdateStatus: String = "Manual offline Indian market catalogue (v1)"
+    val lastCatalogueUpdateStatus: String = "Initial online catalogue download pending"
 )

@@ -29,6 +29,9 @@ interface CatalogueDao {
     @Query("SELECT COUNT(*) FROM manufacturers")
     suspend fun getManufacturerCount(): Int
 
+    @Query("SELECT COUNT(*) FROM manufacturers WHERE isCustom = 0")
+    suspend fun getOnlineManufacturerCount(): Int
+
     @Query("SELECT COUNT(*) FROM vehicle_models")
     suspend fun getModelCount(): Int
 
@@ -44,6 +47,9 @@ interface CatalogueDao {
     @Query("SELECT * FROM vehicle_models WHERE manufacturerId = :manufacturerId AND LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1")
     suspend fun findModelByNameIgnoreCase(manufacturerId: Long, name: String): VehicleModelEntity?
 
+    @Query("SELECT * FROM vehicle_models WHERE stableId = :stableId LIMIT 1")
+    suspend fun findModelByStableId(stableId: String): VehicleModelEntity?
+
     @Query("SELECT * FROM vehicle_models ORDER BY name ASC")
     suspend fun getAllModelsOnce(): List<VehicleModelEntity>
 
@@ -56,6 +62,9 @@ interface CatalogueDao {
     @Query("SELECT * FROM vehicle_variants WHERE modelId = :modelId AND LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1")
     suspend fun findVariantByNameIgnoreCase(modelId: Long, name: String): VehicleVariantEntity?
 
+    @Query("SELECT * FROM vehicle_variants WHERE stableId = :stableId LIMIT 1")
+    suspend fun findVariantByStableId(stableId: String): VehicleVariantEntity?
+
     @Query("SELECT * FROM vehicle_variants ORDER BY name ASC")
     suspend fun getAllVariantsOnce(): List<VehicleVariantEntity>
 
@@ -64,6 +73,9 @@ interface CatalogueDao {
 
     @Query("SELECT * FROM vehicle_colours WHERE variantId = :variantId AND LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1")
     suspend fun findColourByNameIgnoreCase(variantId: Long, name: String): VehicleColourEntity?
+
+    @Query("SELECT * FROM vehicle_colours WHERE stableId = :stableId LIMIT 1")
+    suspend fun findColourByStableId(stableId: String): VehicleColourEntity?
 
     @Query("SELECT * FROM vehicle_colours ORDER BY name ASC")
     suspend fun getAllColoursOnce(): List<VehicleColourEntity>
@@ -97,6 +109,27 @@ interface CatalogueDao {
 
     @Query("SELECT * FROM catalogue_update_logs ORDER BY timestampMillis DESC LIMIT 10")
     fun observeUpdateLogs(): Flow<List<CatalogueUpdateLogEntity>>
+
+    @Query("SELECT COUNT(*) FROM vehicle_models WHERE manufacturerId = :mfgId AND isCustom = 1")
+    suspend fun countCustomModelsUnderManufacturer(mfgId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM vehicle_variants WHERE modelId = :modelId AND isCustom = 1")
+    suspend fun countCustomVariantsUnderModel(modelId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM vehicle_colours WHERE variantId = :variantId AND isCustom = 1")
+    suspend fun countCustomColoursUnderVariant(variantId: Long): Int
+
+    @Query("DELETE FROM manufacturers WHERE id = :id AND isCustom = 0")
+    suspend fun deleteOnlineManufacturerById(id: Long)
+
+    @Query("DELETE FROM vehicle_models WHERE id = :id AND isCustom = 0")
+    suspend fun deleteOnlineModelById(id: Long)
+
+    @Query("DELETE FROM vehicle_variants WHERE id = :id AND isCustom = 0")
+    suspend fun deleteOnlineVariantById(id: Long)
+
+    @Query("DELETE FROM vehicle_colours WHERE id = :id AND isCustom = 0")
+    suspend fun deleteOnlineColourById(id: Long)
 
     @Query("DELETE FROM manufacturers WHERE isCustom = 1 AND id = :id")
     suspend fun deleteCustomManufacturer(id: Long)

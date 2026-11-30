@@ -25,8 +25,9 @@ data class VehicleModelEntity(
     val stableId: String = "",
     val manufacturerId: Long,
     val name: String,
-    val vehicleType: String, // Motorcycle, Scooter, Moped, EV Scooter, EV Motorcycle
+    val vehicleType: String, // scooter, motorcycle, moped, electric scooter, electric motorcycle
     val fuelType: String, // Petrol, Electric, CNG / Petrol
+    val launchYear: Int? = null,
     val officialProductUrl: String = "",
     val sourceUrl: String = "",
     val imageUrl: String = "",

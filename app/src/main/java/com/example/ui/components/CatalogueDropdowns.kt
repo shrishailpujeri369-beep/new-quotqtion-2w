@@ -165,6 +165,30 @@ fun CatalogueDropdownField(
 }
 
 @Composable
+fun SourceOriginBadge(isCustom: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = if (isCustom) {
+            ShowroomAmberContainer
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+        }
+    ) {
+        Text(
+            text = if (isCustom) "Dealer Entry" else "Online",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isCustom) {
+                ShowroomAmber
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            },
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
 fun ManufacturerLogoBadge(
     manufacturerName: String,
     localLogoPath: String = "",
@@ -404,18 +428,24 @@ fun ManufacturerDropdown(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = mfg.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = mfg.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                SourceOriginBadge(isCustom = mfg.isCustom)
+                            }
                             val fuelLabel = buildString {
                                 if (mfg.hasPetrol) append("Petrol")
                                 if (mfg.hasPetrol && mfg.hasElectric) append(" / ")
                                 if (mfg.hasElectric) append("Electric")
-                                if (mfg.isCustom) append(" • Custom")
                             }
                             if (fuelLabel.isNotBlank()) {
                                 Text(
@@ -562,19 +592,30 @@ fun ModelDropdown(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = model.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = model.vehicleType,
+                                    text = model.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                SourceOriginBadge(isCustom = model.isCustom)
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                val typeWithYear = buildString {
+                                    append(model.vehicleType)
+                                    model.launchYear?.let { append(" • $it") }
+                                }
+                                Text(
+                                    text = typeWithYear,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -715,11 +756,18 @@ fun VariantDropdown(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = variant.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = variant.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                SourceOriginBadge(isCustom = variant.isCustom)
+                            }
                             if (variant.specSummary.isNotBlank()) {
                                 Text(
                                     text = variant.specSummary,
@@ -873,6 +921,8 @@ fun ColourDropdown(
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             modifier = Modifier.weight(1f)
                         )
+                        SourceOriginBadge(isCustom = colour.isCustom)
+                        Spacer(modifier = Modifier.width(6.dp))
                         if (isSelected) {
                             Icon(
                                 imageVector = Icons.Default.Check,

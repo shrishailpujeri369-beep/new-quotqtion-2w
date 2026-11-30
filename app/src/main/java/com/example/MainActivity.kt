@@ -58,6 +58,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.data.local.entity.QuotationEntity
 import com.example.ui.components.PdfQuotationViewerDialog
 import com.example.ui.components.SvanamStartupSplash
+import com.example.ui.screens.CatalogueSetupScreen
 import com.example.ui.screens.FollowUpsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NewQuotationScreen
@@ -65,6 +66,7 @@ import com.example.ui.screens.QuotationsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.VehicleCatalogueScreen
 import com.example.ui.theme.SvanamMotorsTheme
+import com.example.ui.viewmodel.InitialSetupStage
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.QuotationBuilderViewModel
 import com.example.ui.viewmodel.VehicleCatalogueViewModel
@@ -130,6 +132,8 @@ fun SvanamMotorsApp(
     val manufacturers by builderViewModel.manufacturers.collectAsStateWithLifecycle()
     val updateLogs by mainViewModel.catalogueUpdateLogs.collectAsStateWithLifecycle()
     val catalogueStatus by mainViewModel.catalogueStatus.collectAsStateWithLifecycle()
+    val syncProgress by mainViewModel.syncProgress.collectAsStateWithLifecycle()
+    val setupStage by mainViewModel.setupStage.collectAsStateWithLifecycle()
     val isBackupBusy by mainViewModel.isBackupBusy.collectAsStateWithLifecycle()
     val bannerMessage by mainViewModel.bannerMessage.collectAsStateWithLifecycle()
 
@@ -214,6 +218,23 @@ fun SvanamMotorsApp(
     val currentRoute = navBackStackEntry?.destination?.route ?: MainTab.HOME.route
 
     Box(modifier = Modifier.fillMaxSize()) {
+        if (setupStage != InitialSetupStage.READY) {
+            Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { setupPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(setupPadding)
+                ) {
+                    CatalogueSetupScreen(
+                        setupStage = setupStage,
+                        syncProgress = syncProgress,
+                        catalogueStatus = catalogueStatus,
+                        onRetryDownload = { mainViewModel.startInitialCatalogueDownload() },
+                        onCompleteSetup = { mainViewModel.completeInitialSetup() }
+                    )
+                }
+            }
+        } else {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useNavRail = maxWidth >= 600.dp
 
@@ -381,11 +402,13 @@ fun SvanamMotorsApp(
                                 settings = dealerSettings,
                                 manufacturerCount = manufacturers.size,
                                 catalogueStatus = catalogueStatus,
+                                syncProgress = syncProgress,
                                 updateLogs = updateLogs,
                                 isBackupBusy = isBackupBusy,
                                 onSaveSettings = { mainViewModel.saveDealerSettings(it) },
                                 onUpdateLogo = { mainViewModel.updateDealerLogoFromUri(it) },
                                 onRemoveLogo = { mainViewModel.removeDealerLogo() },
+                                onCheckForUpdates = { mainViewModel.checkForCatalogueUpdatesManually() },
                                 onOpenVehicleCatalogue = {
                                     navController.navigate("vehicle_catalogue") {
                                         launchSingleTop = true
@@ -407,6 +430,7 @@ fun SvanamMotorsApp(
                     }
                 }
             }
+        }
         }
 
         // In-App A4 PDF Viewer Dialog

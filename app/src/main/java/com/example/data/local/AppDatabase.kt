@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.withTransaction
 import com.example.data.local.dao.CatalogueDao
 import com.example.data.local.dao.CustomerDao
 import com.example.data.local.dao.DealerSettingsDao
@@ -36,7 +35,7 @@ import java.util.Locale
         DealerSettingsEntity::class,
         CatalogueUpdateLogEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -46,91 +45,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun followUpDao(): FollowUpDao
     abstract fun dealerSettingsDao(): DealerSettingsDao
 
-    suspend fun ensureSeeded() {
-        val catalogueDao = catalogueDao()
+    suspend fun ensureSettingsInitialized() {
         val settingsDao = dealerSettingsDao()
         if (settingsDao.getSettingsOnce() == null) {
             settingsDao.upsertSettings(DealerSettingsEntity())
-        }
-        if (catalogueDao.getManufacturerCount() == 0) {
-            withTransaction {
-                if (catalogueDao.getManufacturerCount() == 0) {
-                    val today = "2026-11-30"
-                    CatalogueSeedData.getAllManufacturers().forEach { mfg ->
-                        val mfgSlug = slugify(mfg.name)
-                        val mfgId = catalogueDao.insertManufacturer(
-                            ManufacturerEntity(
-                                stableId = "mfg_$mfgSlug",
-                                name = mfg.name,
-                                country = mfg.country,
-                                hasPetrol = mfg.hasPetrol,
-                                hasElectric = mfg.hasElectric,
-                                officialWebsite = mfg.officialWebsite,
-                                sourceUrl = mfg.officialWebsite,
-                                lastVerifiedDate = today,
-                                catalogueVersion = 1,
-                                sortOrder = mfg.sortOrder
-                            )
-                        )
-                        mfg.models.forEach { model ->
-                            val modelSlug = slugify(model.name)
-                            val modelId = catalogueDao.insertModel(
-                                VehicleModelEntity(
-                                    stableId = "mdl_${mfgSlug}_$modelSlug",
-                                    manufacturerId = mfgId,
-                                    name = model.name,
-                                    vehicleType = model.vehicleType,
-                                    fuelType = model.fuelCategory.label,
-                                    officialProductUrl = model.officialProductUrl,
-                                    sourceUrl = model.officialProductUrl,
-                                    imageSource = "${mfg.name} Official Specification",
-                                    lastVerifiedDate = today,
-                                    catalogueVersion = 1,
-                                    availabilityStatus = model.status.name
-                                )
-                            )
-                            model.variants.forEach { variant ->
-                                val varSlug = slugify(variant.name)
-                                val variantId = catalogueDao.insertVariant(
-                                    VehicleVariantEntity(
-                                        stableId = "var_${mfgSlug}_${modelSlug}_$varSlug",
-                                        modelId = modelId,
-                                        name = variant.name,
-                                        referenceExShowroomInr = variant.exShowroomInr,
-                                        specSummary = variant.spec,
-                                        sourceUrl = model.officialProductUrl,
-                                        lastVerifiedDate = today,
-                                        catalogueVersion = 1,
-                                        availabilityStatus = variant.status.name
-                                    )
-                                )
-                                variant.colours.forEach { colour ->
-                                    val clrSlug = slugify(colour.name)
-                                    catalogueDao.insertColour(
-                                        VehicleColourEntity(
-                                            stableId = "clr_${mfgSlug}_${modelSlug}_${varSlug}_$clrSlug",
-                                            variantId = variantId,
-                                            name = colour.name,
-                                            hexCode = colour.hex,
-                                            imageSource = "${mfg.name} Official Specification",
-                                            lastVerifiedDate = today,
-                                            catalogueVersion = 1,
-                                            availabilityStatus = variant.status.name
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    catalogueDao.insertUpdateLog(
-                        CatalogueUpdateLogEntity(
-                            success = true,
-                            summary = "Initial verified Indian market two-wheeler catalogue loaded (Manual Mode v1)",
-                            verifiedCount = catalogueDao.getManufacturerCount()
-                        )
-                    )
-                }
-            }
         }
     }
 
@@ -155,7 +73,7 @@ abstract class AppDatabase : RoomDatabase() {
                     .build()
                 INSTANCE = instance
                 CoroutineScope(Dispatchers.IO).launch {
-                    instance.ensureSeeded()
+                    instance.ensureSettingsInitialized()
                 }
                 instance
             }

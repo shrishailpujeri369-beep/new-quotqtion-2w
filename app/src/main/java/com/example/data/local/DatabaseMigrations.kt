@@ -2,10 +2,11 @@ package com.example.data.local
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.remote.CatalogueFeedConfig
 
 /**
  * Explicit non-destructive Room migrations preserving all existing catalogue items,
- * customers, quotations, follow-ups, settings, and generated PDF references across updates.
+ * dealer-created entries, customers, quotations, follow-ups, settings, and generated PDF references.
  */
 object DatabaseMigrations {
 
@@ -54,7 +55,40 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Vehicle Models: optional verified launch year
+            db.execSQL("ALTER TABLE vehicle_models ADD COLUMN launchYear INTEGER DEFAULT NULL")
+
+            // Dealer Settings: online-first sync tracking & status fields
+            db.execSQL("ALTER TABLE dealer_settings ADD COLUMN initialCatalogueDownloaded INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE dealer_settings ADD COLUMN lastCatalogueCheckMillis INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE dealer_settings ADD COLUMN lastSuccessfulUpdateMillis INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE dealer_settings ADD COLUMN latestRemoteCatalogueVersion INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE dealer_settings ADD COLUMN lastCatalogueErrorMessage TEXT NOT NULL DEFAULT ''")
+            db.execSQL(
+                "ALTER TABLE dealer_settings ADD COLUMN activeFeedUrl TEXT NOT NULL DEFAULT '${CatalogueFeedConfig.MANIFEST_URL}'"
+            )
+
+            // Preserve existing v2 migrated records cleanly without wiping local catalogue or user data
+            db.execSQL(
+                """
+                UPDATE dealer_settings
+                SET initialCatalogueDownloaded = CASE
+                    WHEN EXISTS (SELECT 1 FROM manufacturers LIMIT 1) THEN 1
+                    ELSE 0
+                END,
+                lastSuccessfulUpdateMillis = CASE
+                    WHEN lastCatalogueUpdateMillis IS NOT NULL THEN lastCatalogueUpdateMillis
+                    ELSE NULL
+                END
+                """.trimIndent()
+            )
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
-        MIGRATION_1_2
+        MIGRATION_1_2,
+        MIGRATION_2_3
     )
 }

@@ -11,8 +11,10 @@ import com.example.data.local.entity.DealerSettingsEntity
 import com.example.data.local.entity.FollowUpEntity
 import com.example.data.local.entity.FollowUpStatus
 import com.example.data.local.entity.QuotationEntity
+import com.example.data.remote.CatalogueSyncOutcome
+import com.example.data.remote.CatalogueSyncProgress
+import com.example.data.remote.CatalogueSyncScheduler
 import com.example.data.repository.CatalogueStatusSnapshot
-import com.example.data.repository.CatalogueSyncMode
 import com.example.util.BackupRestoreManager
 import com.example.util.LocalMediaStorage
 import com.example.util.RestoreMode
@@ -29,10 +31,18 @@ data class ActionBannerMessage(
     val isError: Boolean = false
 )
 
+enum class InitialSetupStage {
+    CHECKING,
+    NEEDS_INITIAL_DOWNLOAD,
+    DOWNLOAD_CONFIRMED,
+    READY
+}
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as SvanamApplication
     private val db = app.database
     val repository = app.repository
+    private val syncManager = app.syncManager
 
     val dealerSettings: StateFlow<DealerSettingsEntity> = repository.observeSettings()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DealerSettingsEntity())
@@ -64,18 +74,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val catalogueUpdateLogs: StateFlow<List<CatalogueUpdateLogEntity>> = repository.observeUpdateLogs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _catalogueStatus = MutableStateFlow(
-        CatalogueStatusSnapshot(
-            mode = CatalogueSyncMode.MANUAL_OFFLINE_ONLY,
-            catalogueVersion = 1,
-            manufacturerCount = 0,
-            modelCount = 0,
-            variantCount = 0,
-            colourCount = 0,
-            statusMessage = "Catalogue is manually managed offline (no automatic updates active)."
-        )
-    )
+    val syncProgress: StateFlow<CatalogueSyncProgress> = syncManager.progress
+
+    private val _catalogueStatus = MutableStateFlow(CatalogueStatusSnapshot())
     val catalogueStatus: StateFlow<CatalogueStatusSnapshot> = _catalogueStatus.asStateFlow()
+
+    private val _setupStage = MutableStateFlow(InitialSetupStage.CHECKING)
+    val setupStage: StateFlow<InitialSetupStage> = _setupStage.asStateFlow()
 
     private val _isBackupBusy = MutableStateFlow(false)
     val isBackupBusy: StateFlow<Boolean> = _isBackupBusy.asStateFlow()
@@ -85,8 +90,92 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            db.ensureSeeded()
+            db.ensureSettingsInitialized()
+            runCatching { CatalogueSyncScheduler.ensurePeriodicSyncScheduled(app) }
+            val status = repository.getLocalCatalogueStatus()
+            _catalogueStatus.value = status
+
+            if (!status.initialCatalogueDownloaded || status.manufacturerCount == 0) {
+                _setupStage.value = InitialSetupStage.NEEDS_INITIAL_DOWNLOAD
+                startInitialCatalogueDownload()
+            } else {
+                _setupStage.value = InitialSetupStage.READY
+                val settings = repository.getSettingsOnce()
+                val isOnline = app.connectivityChecker.isInternetAvailable()
+                if (CatalogueSyncScheduler.isStartupUpdateCheckDue(settings, System.currentTimeMillis(), isOnline)) {
+                    runBackgroundStartupCheck()
+                }
+            }
+        }
+    }
+
+    fun startInitialCatalogueDownload() {
+        viewModelScope.launch {
+            _setupStage.value = InitialSetupStage.NEEDS_INITIAL_DOWNLOAD
+            val outcome = syncManager.syncCatalogue(isInitialSetup = true, forceDownloadIfSameVersion = false)
             _catalogueStatus.value = repository.getLocalCatalogueStatus()
+            when (outcome) {
+                is CatalogueSyncOutcome.Updated -> {
+                    _setupStage.value = InitialSetupStage.DOWNLOAD_CONFIRMED
+                }
+                is CatalogueSyncOutcome.AlreadyUpToDate -> {
+                    _setupStage.value = if (_catalogueStatus.value.manufacturerCount > 0) {
+                        InitialSetupStage.DOWNLOAD_CONFIRMED
+                    } else {
+                        InitialSetupStage.NEEDS_INITIAL_DOWNLOAD
+                    }
+                }
+                is CatalogueSyncOutcome.NoInternet,
+                is CatalogueSyncOutcome.Failed -> {
+                    _setupStage.value = InitialSetupStage.NEEDS_INITIAL_DOWNLOAD
+                }
+            }
+        }
+    }
+
+    fun completeInitialSetup() {
+        viewModelScope.launch {
+            val refreshed = repository.getLocalCatalogueStatus()
+            _catalogueStatus.value = refreshed
+            if (refreshed.initialCatalogueDownloaded && refreshed.manufacturerCount > 0) {
+                _setupStage.value = InitialSetupStage.READY
+            }
+        }
+    }
+
+    private suspend fun runBackgroundStartupCheck() {
+        val outcome = syncManager.syncCatalogue(isInitialSetup = false, forceDownloadIfSameVersion = false)
+        _catalogueStatus.value = repository.getLocalCatalogueStatus()
+        if (outcome is CatalogueSyncOutcome.Updated) {
+            _bannerMessage.value = ActionBannerMessage(
+                "Vehicle catalogue updated automatically to v${outcome.appliedVersion}."
+            )
+        }
+    }
+
+    fun checkForCatalogueUpdatesManually() {
+        if (syncProgress.value.isRunning) return
+        viewModelScope.launch {
+            val outcome = syncManager.syncCatalogue(isInitialSetup = false, forceDownloadIfSameVersion = false)
+            _catalogueStatus.value = repository.getLocalCatalogueStatus()
+            when (outcome) {
+                is CatalogueSyncOutcome.Updated -> {
+                    _bannerMessage.value = ActionBannerMessage(
+                        "Catalogue updated to v${outcome.appliedVersion} (${outcome.manufacturerCount} brands, ${outcome.modelCount} models)."
+                    )
+                }
+                is CatalogueSyncOutcome.AlreadyUpToDate -> {
+                    _bannerMessage.value = ActionBannerMessage(
+                        "Your vehicle catalogue is already up to date."
+                    )
+                }
+                is CatalogueSyncOutcome.NoInternet -> {
+                    _bannerMessage.value = ActionBannerMessage(outcome.userMessage, isError = true)
+                }
+                is CatalogueSyncOutcome.Failed -> {
+                    _bannerMessage.value = ActionBannerMessage(outcome.userMessage, isError = true)
+                }
+            }
         }
     }
 

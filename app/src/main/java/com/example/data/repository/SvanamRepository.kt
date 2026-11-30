@@ -34,8 +34,6 @@ class SvanamRepository(private val db: AppDatabase) {
     private val followUpDao = db.followUpDao()
     private val settingsDao = db.dealerSettingsDao()
 
-    val syncPort: CatalogueSyncPort get() = CatalogueUpdateManager.syncPort
-
     // Observations
     fun observeManufacturers(): Flow<List<ManufacturerEntity>> = catalogueDao.observeManufacturers()
     fun observeModels(manufacturerId: Long): Flow<List<VehicleModelEntity>> = catalogueDao.observeModelsForManufacturer(manufacturerId)

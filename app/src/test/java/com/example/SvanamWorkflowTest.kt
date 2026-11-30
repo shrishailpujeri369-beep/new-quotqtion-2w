@@ -81,9 +81,9 @@ class SvanamWorkflowTest {
 
     @Test
     fun `catalogue seeds petrol and electric oems and isolates models per manufacturer`() = runTest {
-        db.ensureSeeded()
+        TestCatalogueFeedHelper.syncDatabaseWithRealRepoFeed(db)
         val manufacturers = repo.observeManufacturers().first()
-        assertTrue(manufacturers.size >= 25)
+        assertEquals(25, manufacturers.size)
         assertTrue(manufacturers.any { it.name == "Hero MotoCorp" && it.hasPetrol && it.stableId.isNotBlank() })
         assertTrue(manufacturers.any { it.name == "Ather" && it.hasElectric && it.stableId.isNotBlank() })
         assertTrue(manufacturers.any { it.name == "Royal Enfield" })
@@ -104,7 +104,7 @@ class SvanamWorkflowTest {
 
     @Test
     fun `duplicate prevention blocks duplicate manufacturers models variants and colours`() = runTest {
-        db.ensureSeeded()
+        TestCatalogueFeedHelper.syncDatabaseWithRealRepoFeed(db)
         val dupMfg = repo.addCustomManufacturer("  hero motocorp ", true, false, "")
         assertTrue(dupMfg.isFailure)
 
@@ -123,19 +123,17 @@ class SvanamWorkflowTest {
     }
 
     @Test
-    fun `future online update port is inactive and zero automatic sync runs offline`() = runTest {
-        db.ensureSeeded()
-        val syncPort = repo.syncPort
-        assertFalse(syncPort.isOnlineSyncEnabled)
-        assertNull(syncPort.checkAvailableUpdate().getOrNull())
+    fun `online-first status snapshot reflects downloaded github catalogue counts`() = runTest {
+        TestCatalogueFeedHelper.syncDatabaseWithRealRepoFeed(db)
 
         val status = CatalogueUpdateManager.getLocalCatalogueStatus(db)
-        assertEquals(CatalogueSyncMode.MANUAL_OFFLINE_ONLY, status.mode)
-        assertEquals(1, status.catalogueVersion)
-        assertTrue(status.manufacturerCount >= 25)
-        assertTrue(status.modelCount > 0)
-        assertTrue(status.variantCount > 0)
-        assertTrue(status.colourCount > 0)
+        assertEquals(CatalogueSyncMode.ONLINE_FIRST_AUTO_SYNC, status.mode)
+        assertTrue(status.initialCatalogueDownloaded)
+        assertEquals(2, status.catalogueVersion)
+        assertEquals(25, status.manufacturerCount)
+        assertEquals(73, status.modelCount)
+        assertEquals(121, status.variantCount)
+        assertEquals(319, status.colourCount)
     }
 
     @Test
@@ -207,6 +205,7 @@ class SvanamWorkflowTest {
             val settings = migratedDb.dealerSettingsDao().getSettingsOnce()!!
             assertEquals("SVANAM Vijayapur", settings.showroomName)
             assertEquals(1, settings.activeCatalogueVersion)
+            assertTrue(settings.initialCatalogueDownloaded)
         } finally {
             migratedDb.close()
             context.deleteDatabase(dbName)
@@ -215,7 +214,7 @@ class SvanamWorkflowTest {
 
     @Test
     fun `quotation save pdf generation snapshot immutability and backup restore`() = runTest {
-        db.ensureSeeded()
+        TestCatalogueFeedHelper.syncDatabaseWithRealRepoFeed(db)
         val qtnNumber = repo.generateUniqueQuotationNumber()
         val draft = QuotationEntity(
             quotationNumber = qtnNumber,

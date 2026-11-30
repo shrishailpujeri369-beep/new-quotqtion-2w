@@ -24,8 +24,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Storefront
@@ -37,6 +39,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -62,7 +65,10 @@ import coil.compose.AsyncImage
 import com.example.data.local.entity.CatalogueUpdateLogEntity
 import com.example.data.local.entity.DealerSettingsEntity
 import com.example.data.local.entity.QuotationLayoutStyle
+import com.example.data.remote.CatalogueSyncProgress
 import com.example.data.repository.CatalogueStatusSnapshot
+import com.example.ui.theme.VerifiedEmerald
+import com.example.ui.theme.VerifiedEmeraldContainer
 import com.example.util.IndianCurrencyFormatter
 import com.example.util.RestoreMode
 import java.io.File
@@ -75,11 +81,13 @@ fun SettingsScreen(
     settings: DealerSettingsEntity,
     manufacturerCount: Int,
     catalogueStatus: CatalogueStatusSnapshot,
+    syncProgress: CatalogueSyncProgress,
     updateLogs: List<CatalogueUpdateLogEntity>,
     isBackupBusy: Boolean,
     onSaveSettings: (DealerSettingsEntity) -> Unit,
     onUpdateLogo: (Uri) -> Unit,
     onRemoveLogo: () -> Unit,
+    onCheckForUpdates: () -> Unit,
     onOpenVehicleCatalogue: () -> Unit,
     onExportBackup: (Uri) -> Unit,
     onRestoreBackup: (Uri, RestoreMode) -> Unit
@@ -325,28 +333,157 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Indian Two-Wheeler Catalogue (Manual Offline Mode, Future-Sync Ready)
+            // 3. Online-First Two-Wheeler Catalogue Updates (15-Day Automatic + Manual Controls)
             item {
                 val displayBrands = if (catalogueStatus.manufacturerCount > 0) catalogueStatus.manufacturerCount else manufacturerCount
-                SettingsSectionCard(title = "Two-Wheeler Catalogue ($displayBrands Brands)") {
+                val lastCheckedText = catalogueStatus.lastCheckedMillis?.let {
+                    IndianCurrencyFormatter.formatDateTime(it)
+                } ?: "Not checked yet"
+                val lastSuccessText = catalogueStatus.lastSuccessfulUpdateMillis?.let {
+                    IndianCurrencyFormatter.formatDate(it)
+                } ?: "Not updated yet"
+                val latestOnlineText = catalogueStatus.latestRemoteVersion?.let { "v$it" } ?: "Not checked yet"
+                val hasError = catalogueStatus.lastErrorMessage.isNotBlank() || syncProgress.isError
+
+                SettingsSectionCard(title = "Catalogue Update ($displayBrands Brands)") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Local Version", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(
+                                    text = if (catalogueStatus.catalogueVersion > 0) "v${catalogueStatus.catalogueVersion}" else "Not installed",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.testTag("settings_local_catalogue_version")
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Latest Online", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                Text(
+                                    text = latestOnlineText,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.testTag("settings_remote_catalogue_version")
+                                )
+                            }
+                        }
+                    }
+
                     Text(
-                        text = "Manual Offline Mode • Catalogue v${catalogueStatus.catalogueVersion}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        text = "Last checked: $lastCheckedText",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("settings_last_checked_text")
+                    )
+                    Text(
+                        text = "Last successful update: $lastSuccessText",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("settings_last_success_text")
+                    )
+                    Text(
+                        text = "Automatic check runs every 15 days when internet is connected. Dealer entries, quotations, customers, and prices stay safely on this phone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (catalogueStatus.modelCount > 0) {
                         Text(
-                            text = "${catalogueStatus.manufacturerCount} Brands • ${catalogueStatus.modelCount} Models • ${catalogueStatus.variantCount} Variants • ${catalogueStatus.colourCount} Colours stored locally.",
+                            text = "Stored locally: ${catalogueStatus.manufacturerCount} Brands • ${catalogueStatus.modelCount} Models • ${catalogueStatus.variantCount} Variants • ${catalogueStatus.colourCount} Colours",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text(
-                        text = catalogueStatus.statusMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(
+
+                    if (syncProgress.isRunning) {
+                        val frac = syncProgress.progressFraction
+                        if (frac != null) {
+                            LinearProgressIndicator(
+                                progress = { frac },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .testTag("settings_update_progress")
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .testTag("settings_update_progress")
+                            )
+                        }
+                        Text(
+                            text = syncProgress.stageLabel.ifBlank { "Checking for catalogue updates..." },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        val displayStatus = if (catalogueStatus.lastErrorMessage.isNotBlank()) {
+                            catalogueStatus.lastErrorMessage
+                        } else {
+                            catalogueStatus.statusMessage
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (hasError) MaterialTheme.colorScheme.errorContainer else VerifiedEmeraldContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = displayStatus,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = if (hasError) MaterialTheme.colorScheme.onErrorContainer else VerifiedEmerald,
+                                modifier = Modifier
+                                    .padding(12.dp)
+                                    .testTag("settings_update_status_text")
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = onCheckForUpdates,
+                            enabled = !syncProgress.isRunning,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_check_updates_button")
+                        ) {
+                            Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (syncProgress.isRunning) "Checking..." else "Check for Updates", maxLines = 1)
+                        }
+                        if (hasError && !syncProgress.isRunning) {
+                            OutlinedButton(
+                                onClick = onCheckForUpdates,
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("settings_retry_update_button")
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Retry")
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
                         onClick = onOpenVehicleCatalogue,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -360,8 +497,8 @@ fun SettingsScreen(
 
                     if (updateLogs.isNotEmpty()) {
                         HorizontalDivider()
-                        Text("Catalogue History", style = MaterialTheme.typography.labelMedium)
-                        updateLogs.take(3).forEach { log ->
+                        Text("Catalogue Update History", style = MaterialTheme.typography.labelMedium)
+                        updateLogs.take(4).forEach { log ->
                             Text(
                                 text = "• ${IndianCurrencyFormatter.formatDateTime(log.timestampMillis)}: ${log.summary}",
                                 style = MaterialTheme.typography.bodySmall,

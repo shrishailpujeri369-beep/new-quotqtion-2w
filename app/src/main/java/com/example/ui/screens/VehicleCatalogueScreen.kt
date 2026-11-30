@@ -58,6 +58,7 @@ import com.example.ui.components.ColourDropdown
 import com.example.ui.components.ManufacturerDropdown
 import com.example.ui.components.ManufacturerLogoBadge
 import com.example.ui.components.ModelDropdown
+import com.example.ui.components.SourceOriginBadge
 import com.example.ui.components.VariantDropdown
 import com.example.ui.components.VehicleVisualCard
 import com.example.ui.theme.VerifiedEmerald
@@ -128,7 +129,7 @@ fun VehicleCatalogueScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Manual Offline Mode (v${catalogueStatus.catalogueVersion}) • ${manufacturers.size} Brands",
+                            text = "Online Sync v${catalogueStatus.catalogueVersion} • ${manufacturers.size} Brands Stored Locally",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -144,7 +145,7 @@ fun VehicleCatalogueScreen(
                             Icon(Icons.Default.Verified, contentDescription = null, tint = VerifiedEmerald, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Offline Ready",
+                                text = "Synced",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VerifiedEmerald,
                                 fontWeight = FontWeight.SemiBold
@@ -321,7 +322,13 @@ fun VehicleCatalogueScreen(
                                         sizeDp = 44
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(mfg.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(mfg.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                            SourceOriginBadge(isCustom = mfg.isCustom)
+                                        }
                                         Text(
                                             text = "ID: ${mfg.stableId} • Catalogue v${mfg.catalogueVersion}",
                                             style = MaterialTheme.typography.labelSmall,
@@ -339,7 +346,7 @@ fun VehicleCatalogueScreen(
                                     }
                                 }
                                 HorizontalDivider()
-                                Text("Source URL: ${mfg.sourceUrl.ifBlank { mfg.officialWebsite.ifBlank { "Manual local entry" } }}", style = MaterialTheme.typography.bodySmall)
+                                Text("Source URL: ${mfg.sourceUrl.ifBlank { mfg.officialWebsite.ifBlank { "Dealer custom entry" } }}", style = MaterialTheme.typography.bodySmall)
                                 Text("Logo Usage: ${mfg.logoLicenseInfo} • Verified: ${mfg.lastVerifiedDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -358,6 +365,21 @@ fun VehicleCatalogueScreen(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = buildString {
+                                            append(model.name)
+                                            model.launchYear?.let { append(" ($it)") }
+                                        },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    SourceOriginBadge(isCustom = model.isCustom)
+                                }
                                 VehicleVisualCard(
                                     manufacturer = uiState.selectedManufacturer?.name.orEmpty(),
                                     model = model.name,
@@ -383,7 +405,7 @@ fun VehicleCatalogueScreen(
                                 }
                                 HorizontalDivider()
                                 Text("Model ID: ${model.stableId} • Catalogue v${model.catalogueVersion}", style = MaterialTheme.typography.bodySmall)
-                                Text("Source URL: ${model.sourceUrl.ifBlank { model.officialProductUrl.ifBlank { "Manual local entry" } }}", style = MaterialTheme.typography.bodySmall)
+                                Text("Source URL: ${model.sourceUrl.ifBlank { model.officialProductUrl.ifBlank { "Dealer custom entry" } }}", style = MaterialTheme.typography.bodySmall)
                                 Text("Image Source: ${model.imageSource} (${model.imageLicenseInfo}) • Verified: ${model.lastVerifiedDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
