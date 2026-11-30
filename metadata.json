@@ -1,0 +1,6 @@
+{
+  "name": "SVANAM Motors",
+  "description": "Offline-first two-wheeler price quotation, PDF generation, and follow-up application for Indian dealerships by SVANAM SOFTS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
