@@ -87,8 +87,19 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Add distinct pricing columns without changing or deleting existing quotations.
+            db.execSQL("ALTER TABLE quotations ADD COLUMN roadTax REAL NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE quotations ADD COLUMN registrationCharges REAL NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE quotations ADD COLUMN hcrpCharges REAL NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE quotations ADD COLUMN hypothecationCharges REAL NOT NULL DEFAULT 0")
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
-        MIGRATION_2_3
+        MIGRATION_2_3,
+        MIGRATION_3_4
     )
 }
