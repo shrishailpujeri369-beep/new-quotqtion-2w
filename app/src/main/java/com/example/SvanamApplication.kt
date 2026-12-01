@@ -26,7 +26,13 @@ class SvanamApplication : Application() {
         CatalogueSyncManager(
             db = database,
             remoteDataSource = remoteDataSource,
-            connectivityChecker = connectivityChecker
+            connectivityChecker = connectivityChecker,
+            assetManifestProvider = {
+                assets.open("catalogue_manifest.json").bufferedReader().use { it.readText() }
+            },
+            assetCatalogueProvider = {
+                assets.open("svanam_two_wheeler_catalogue.json").bufferedReader().use { it.readText() }
+            }
         )
     }
 

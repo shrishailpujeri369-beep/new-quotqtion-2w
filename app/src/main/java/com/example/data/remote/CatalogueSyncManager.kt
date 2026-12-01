@@ -32,7 +32,9 @@ class CatalogueSyncManager(
     private val remoteDataSource: CatalogueRemoteDataSource,
     private val connectivityChecker: NetworkConnectivityChecker,
     private val manifestUrl: String = CatalogueFeedConfig.MANIFEST_URL,
-    private val clockMillis: () -> Long = { System.currentTimeMillis() }
+    private val clockMillis: () -> Long = { System.currentTimeMillis() },
+    private val assetManifestProvider: (() -> String)? = null,
+    private val assetCatalogueProvider: (() -> String)? = null
 ) {
     private val syncMutex = Mutex()
 
@@ -192,6 +194,32 @@ class CatalogueSyncManager(
             }
         } catch (e: CatalogueSyncException) {
             val failTime = clockMillis()
+            if (effectiveInitial && assetManifestProvider != null && assetCatalogueProvider != null) {
+                try {
+                    val manifestJson = assetManifestProvider()
+                    val catalogueJson = assetCatalogueProvider()
+                    val manifest = CatalogueJsonParser.parseAndValidateManifest(manifestJson)
+                    val payload = CatalogueJsonParser.parseAndValidateCatalogue(catalogueJson)
+                    val counts = applyValidatedCatalogueInTransaction(payload, manifest.catalogueVersion, failTime)
+                    val successMsg = "Catalogue v${payload.catalogueVersion} loaded from local asset fallback (${counts.manufacturers} brands)."
+                    _progress.value = CatalogueSyncProgress(
+                        isRunning = false,
+                        stageLabel = "Completed",
+                        progressFraction = 1f,
+                        lastStatusMessage = successMsg,
+                        isError = false
+                    )
+                    return@withLock CatalogueSyncOutcome.Updated(
+                        appliedVersion = payload.catalogueVersion,
+                        manufacturerCount = counts.manufacturers,
+                        modelCount = counts.models,
+                        variantCount = counts.variants,
+                        colourCount = counts.colours
+                    )
+                } catch (assetErr: Exception) {
+                    // fall through
+                }
+            }
             val refreshedSettings = settingsDao.getSettingsOnce() ?: settings
             settingsDao.upsertSettings(
                 refreshedSettings.copy(
@@ -228,6 +256,32 @@ class CatalogueSyncManager(
             )
         } catch (e: Exception) {
             val failTime = clockMillis()
+            if (effectiveInitial && assetManifestProvider != null && assetCatalogueProvider != null) {
+                try {
+                    val manifestJson = assetManifestProvider()
+                    val catalogueJson = assetCatalogueProvider()
+                    val manifest = CatalogueJsonParser.parseAndValidateManifest(manifestJson)
+                    val payload = CatalogueJsonParser.parseAndValidateCatalogue(catalogueJson)
+                    val counts = applyValidatedCatalogueInTransaction(payload, manifest.catalogueVersion, failTime)
+                    val successMsg = "Catalogue v${payload.catalogueVersion} loaded from local asset fallback (${counts.manufacturers} brands)."
+                    _progress.value = CatalogueSyncProgress(
+                        isRunning = false,
+                        stageLabel = "Completed",
+                        progressFraction = 1f,
+                        lastStatusMessage = successMsg,
+                        isError = false
+                    )
+                    return@withLock CatalogueSyncOutcome.Updated(
+                        appliedVersion = payload.catalogueVersion,
+                        manufacturerCount = counts.manufacturers,
+                        modelCount = counts.models,
+                        variantCount = counts.variants,
+                        colourCount = counts.colours
+                    )
+                } catch (assetErr: Exception) {
+                    // fall through
+                }
+            }
             val msg = e.message ?: "Unexpected error while updating catalogue."
             val refreshedSettings = settingsDao.getSettingsOnce() ?: settings
             settingsDao.upsertSettings(
