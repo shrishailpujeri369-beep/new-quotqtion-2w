@@ -107,7 +107,11 @@ fun QuotationStep4ReviewAndSave(
                 HorizontalDivider()
 
                 SummaryPriceLine("Ex-Showroom Price", draft.exShowroomValue)
-                if (draft.includeRto) SummaryPriceLine("Registration / RTO", draft.rtoValue)
+                if (draft.roadTaxValue > 0) SummaryPriceLine("Road Tax", draft.roadTaxValue)
+                if (draft.registrationChargesValue > 0) SummaryPriceLine("Registration Charges", draft.registrationChargesValue)
+                if (draft.hcrpChargesValue > 0) SummaryPriceLine("HCRP Charges", draft.hcrpChargesValue)
+                if (draft.hypothecationChargesValue > 0) SummaryPriceLine("Hypothecation Charge", draft.hypothecationChargesValue)
+                if (draft.includeRto) SummaryPriceLine("Previous RTO / Registration Charge", draft.rtoValue)
                 if (draft.includeInsurance) SummaryPriceLine("Insurance", draft.insuranceValue)
                 if (draft.includeAccessories && draft.accessoriesValue > 0) SummaryPriceLine("Accessories", draft.accessoriesValue)
                 if (draft.includeExtendedWarranty && draft.extendedWarrantyValue > 0) SummaryPriceLine("Extended Warranty", draft.extendedWarrantyValue)
@@ -139,10 +143,17 @@ fun QuotationStep4ReviewAndSave(
                 }
 
                 if (draft.includeFinance) {
+                    HorizontalDivider()
+                    Text("FINANCE DETAILS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    SummaryPriceLine("Down Payment", draft.downPaymentValue)
+                    SummaryPriceLine("Loan Amount", draft.loanAmountValue)
+                    SummaryPriceLine("Finance Tenure", draft.tenureMonthsValue.toDouble(), suffix = " Months")
+                    SummaryPriceLine("Finance Processing Fee", draft.processingFeeValue)
+                    SummaryPriceLine("Indicative Monthly EMI", draft.indicativeMonthlyEmi)
                     Text(
-                        text = "Indicative EMI: ${IndianCurrencyFormatter.formatInr(draft.indicativeMonthlyEmi)}/mo for ${draft.tenureMonthsValue} months @ ${draft.interestRateValue}% p.a.",
+                        "Interest Rate: ${draft.interestRateValue}% p.a. (indicative)",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -244,12 +255,12 @@ fun QuotationStep4ReviewAndSave(
 }
 
 @Composable
-private fun SummaryPriceLine(label: String, amount: Double) {
+private fun SummaryPriceLine(label: String, amount: Double, suffix: String = "") {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(IndianCurrencyFormatter.formatInr(amount), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+        Text(IndianCurrencyFormatter.formatInr(amount) + suffix, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
     }
 }
