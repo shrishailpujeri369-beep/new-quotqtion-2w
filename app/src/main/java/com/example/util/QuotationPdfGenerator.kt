@@ -273,6 +273,10 @@ object QuotationPdfGenerator {
 
             val priceRows = buildList {
                 add(PriceRow("Ex-Showroom Price", IndianCurrencyFormatter.formatInr(quotation.exShowroomPrice), isDiscount = false))
+                if (quotation.roadTax > 0.0) add(PriceRow("Road Tax", IndianCurrencyFormatter.formatInr(quotation.roadTax), isDiscount = false))
+                if (quotation.registrationCharges > 0.0) add(PriceRow("Registration Charges", IndianCurrencyFormatter.formatInr(quotation.registrationCharges), isDiscount = false))
+                if (quotation.hcrpCharges > 0.0) add(PriceRow("HCRP Charges", IndianCurrencyFormatter.formatInr(quotation.hcrpCharges), isDiscount = false))
+                if (quotation.hypothecationCharges > 0.0) add(PriceRow("Hypothecation Charge", IndianCurrencyFormatter.formatInr(quotation.hypothecationCharges), isDiscount = false))
                 if (quotation.includeRto) {
                     add(PriceRow("Registration / RTO Charges (Est.)", IndianCurrencyFormatter.formatInr(quotation.rtoCharges), isDiscount = false))
                 }
@@ -346,7 +350,7 @@ object QuotationPdfGenerator {
 
             // 5. Optional Finance / Indicative EMI Section (Completely hidden when disabled)
             if (quotation.includeFinance) {
-                val emiBoxHeight = 68f
+                val emiBoxHeight = 92f
                 val emiRect = RectF(MARGIN, y, PAGE_WIDTH - MARGIN, y + emiBoxHeight)
                 val emiBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#EFF6FF") }
                 val emiBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -371,19 +375,20 @@ object QuotationPdfGenerator {
                     emiHighlightPaint
                 )
 
-                val finLine1 = "Down Payment: ${IndianCurrencyFormatter.formatInr(quotation.downPayment)}   |   Loan Amount: ${IndianCurrencyFormatter.formatInr(quotation.loanAmount)}   |   Tenure: ${quotation.tenureMonths} Months"
-                val finLine2 = buildString {
-                    append("Assumed Interest Rate: ${IndianCurrencyFormatter.formatPercent(quotation.interestRateAnnual)} p.a. (Reducing Balance)")
-                    if (quotation.processingFee > 0.0) {
-                        append("   |   Est. Processing Fee: ${IndianCurrencyFormatter.formatInr(quotation.processingFee)}")
-                    }
-                }
-                canvas.drawText(finLine1, emiRect.left + 10f, y + 32f, valuePaint)
-                canvas.drawText(finLine2, emiRect.left + 10f, y + 45f, labelPaint)
+                canvas.drawText("Down Payment: ${IndianCurrencyFormatter.formatInr(quotation.downPayment)}", emiRect.left + 10f, y + 32f, valuePaint)
+                canvas.drawText("Loan Amount: ${IndianCurrencyFormatter.formatInr(quotation.loanAmount)}", emiRect.left + 220f, y + 32f, valuePaint)
+                canvas.drawText("Finance Tenure: ${quotation.tenureMonths} Months", emiRect.left + 10f, y + 46f, valuePaint)
+                canvas.drawText("Finance Processing Fee: ${IndianCurrencyFormatter.formatInr(quotation.processingFee)}", emiRect.left + 220f, y + 46f, valuePaint)
+                canvas.drawText(
+                    "Interest Rate: ${IndianCurrencyFormatter.formatPercent(quotation.interestRateAnnual)} p.a. (Reducing Balance)",
+                    emiRect.left + 10f,
+                    y + 61f,
+                    labelPaint
+                )
                 canvas.drawText(
                     "* Indicative EMI only. Not a confirmed loan approval or financier offer.",
                     emiRect.left + 10f,
-                    y + 58f,
+                    y + 76f,
                     noticeText
                 )
                 y += emiBoxHeight + 12f
@@ -468,6 +473,10 @@ object QuotationPdfGenerator {
                 add("Colour: ${quotation.snapshotColour} | Type: ${quotation.snapshotVehicleType} (${quotation.snapshotFuelType})")
                 add("----------------------------------------------------------------------")
                 add("Ex-Showroom Price: Rs. ${quotation.exShowroomPrice.toLong()}")
+                if (quotation.roadTax > 0) add("Road Tax: Rs. ${quotation.roadTax.toLong()}")
+                if (quotation.registrationCharges > 0) add("Registration Charges: Rs. ${quotation.registrationCharges.toLong()}")
+                if (quotation.hcrpCharges > 0) add("HCRP Charges: Rs. ${quotation.hcrpCharges.toLong()}")
+                if (quotation.hypothecationCharges > 0) add("Hypothecation Charge: Rs. ${quotation.hypothecationCharges.toLong()}")
                 if (quotation.includeRto) add("Registration / RTO: Rs. ${quotation.rtoCharges.toLong()}")
                 if (quotation.includeInsurance) add("Insurance: Rs. ${quotation.insuranceCharges.toLong()}")
                 if (quotation.includeAccessories && quotation.accessoriesCharges > 0) add("Accessories: Rs. ${quotation.accessoriesCharges.toLong()}")
@@ -475,7 +484,12 @@ object QuotationPdfGenerator {
                 if (quotation.discountAmount > 0) add("Discount: - Rs. ${quotation.discountAmount.toLong()}")
                 add("FINAL ON-ROAD QUOTATION AMOUNT: Rs. ${quotation.totalOnRoadPrice.toLong()}")
                 if (quotation.includeFinance) {
-                    add("Indicative EMI: Rs. ${quotation.calculatedMonthlyEmi.toLong()}/mo (${quotation.tenureMonths}m @ ${quotation.interestRateAnnual}%)")
+                    add("Down Payment: Rs. ${quotation.downPayment.toLong()}")
+                    add("Loan Amount: Rs. ${quotation.loanAmount.toLong()}")
+                    add("Finance Tenure: ${quotation.tenureMonths} Months")
+                    add("Finance Processing Fee: Rs. ${quotation.processingFee.toLong()}")
+                    add("Interest Rate: ${quotation.interestRateAnnual}% p.a.")
+                    add("Indicative Monthly EMI: Rs. ${quotation.calculatedMonthlyEmi.toLong()}")
                 }
                 add("----------------------------------------------------------------------")
                 add("Developed by SVANAM SOFTS | 6360953674 | Vijayapur")
