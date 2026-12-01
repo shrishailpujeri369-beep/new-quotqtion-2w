@@ -105,6 +105,18 @@ fun QuotationStep3PricingAndEmi(
             modifier = Modifier.fillMaxWidth().testTag("price_hypothecation_input")
         )
 
+        // Show only for quotations created with the older combined RTO field.
+        if (draft.rtoInput.isNotBlank()) {
+            OptionalChargeRow(
+                checked = draft.includeRto,
+                onCheckedChange = { c -> viewModel.updateDraft { it.copy(includeRto = c) } },
+                label = "Previously Saved RTO Charge",
+                amountInput = draft.rtoInput,
+                onAmountChange = { v -> viewModel.updateDraft { it.copy(rtoInput = sanitizeNumberInput(v)) } },
+                testTag = "price_legacy_rto_input"
+            )
+        }
+
         // Insurance (Toggleable & Editable)
         OptionalChargeRow(
             checked = draft.includeInsurance,
@@ -212,7 +224,7 @@ fun QuotationStep3PricingAndEmi(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "FINAL ON-ROAD QUOTATION AMOUNT",
+                        text = "GRAND TOTAL",
                         style = MaterialTheme.typography.labelMedium,
                         color = Color(0xFFCBD5E1),
                         fontWeight = FontWeight.Bold
@@ -330,7 +342,7 @@ fun QuotationStep3PricingAndEmi(
                                     val digits = v.filter { it.isDigit() }.take(3)
                                     viewModel.updateDraft { it.copy(tenureMonthsInput = digits) }
                                 },
-                                label = { Text("Tenure (Months)") },
+                                label = { Text("Finance Tenure (Months)") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f)
