@@ -277,11 +277,11 @@ object QuotationPdfGenerator {
                 if (quotation.registrationCharges > 0.0) add(PriceRow("Registration Charges", IndianCurrencyFormatter.formatInr(quotation.registrationCharges), isDiscount = false))
                 if (quotation.hcrpCharges > 0.0) add(PriceRow("HCRP Charges", IndianCurrencyFormatter.formatInr(quotation.hcrpCharges), isDiscount = false))
                 if (quotation.hypothecationCharges > 0.0) add(PriceRow("Hypothecation Charge", IndianCurrencyFormatter.formatInr(quotation.hypothecationCharges), isDiscount = false))
-                if (quotation.includeRto) {
-                    add(PriceRow("Registration / RTO Charges (Est.)", IndianCurrencyFormatter.formatInr(quotation.rtoCharges), isDiscount = false))
+                if (quotation.includeRto && quotation.rtoCharges > 0.0) {
+                    add(PriceRow("Previously Saved RTO Charge", IndianCurrencyFormatter.formatInr(quotation.rtoCharges), isDiscount = false))
                 }
                 if (quotation.includeInsurance) {
-                    add(PriceRow("Insurance Charges (Est.)", IndianCurrencyFormatter.formatInr(quotation.insuranceCharges), isDiscount = false))
+                    add(PriceRow("Insurance", IndianCurrencyFormatter.formatInr(quotation.insuranceCharges), isDiscount = false))
                 }
                 if (quotation.includeAccessories && quotation.accessoriesCharges > 0.0) {
                     add(PriceRow("Accessories", IndianCurrencyFormatter.formatInr(quotation.accessoriesCharges), isDiscount = false))
@@ -337,7 +337,7 @@ object QuotationPdfGenerator {
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 textAlign = Paint.Align.RIGHT
             }
-            canvas.drawText("FINAL ON-ROAD QUOTATION AMOUNT", MARGIN + 10f, y + 18f, totalLabelPaint)
+            canvas.drawText("GRAND TOTAL", MARGIN + 10f, y + 18f, totalLabelPaint)
             canvas.drawText(
                 IndianCurrencyFormatter.formatInr(quotation.totalOnRoadPrice),
                 PAGE_WIDTH - MARGIN - 10f,
@@ -477,12 +477,14 @@ object QuotationPdfGenerator {
                 if (quotation.registrationCharges > 0) add("Registration Charges: Rs. ${quotation.registrationCharges.toLong()}")
                 if (quotation.hcrpCharges > 0) add("HCRP Charges: Rs. ${quotation.hcrpCharges.toLong()}")
                 if (quotation.hypothecationCharges > 0) add("Hypothecation Charge: Rs. ${quotation.hypothecationCharges.toLong()}")
-                if (quotation.includeRto) add("Registration / RTO: Rs. ${quotation.rtoCharges.toLong()}")
+                if (quotation.includeRto && quotation.rtoCharges > 0) add("Previously Saved RTO Charge: Rs. ${quotation.rtoCharges.toLong()}")
                 if (quotation.includeInsurance) add("Insurance: Rs. ${quotation.insuranceCharges.toLong()}")
                 if (quotation.includeAccessories && quotation.accessoriesCharges > 0) add("Accessories: Rs. ${quotation.accessoriesCharges.toLong()}")
                 if (quotation.includeExtendedWarranty && quotation.extendedWarrantyCharges > 0) add("Extended Warranty: Rs. ${quotation.extendedWarrantyCharges.toLong()}")
+                if (quotation.includeOtherCharges && quotation.otherCharges > 0) add("${quotation.otherChargesLabel}: Rs. ${quotation.otherCharges.toLong()}")
+                if (quotation.includeAdditionalCharges && quotation.additionalCharges > 0) add("${quotation.additionalChargesLabel}: Rs. ${quotation.additionalCharges.toLong()}")
                 if (quotation.discountAmount > 0) add("Discount: - Rs. ${quotation.discountAmount.toLong()}")
-                add("FINAL ON-ROAD QUOTATION AMOUNT: Rs. ${quotation.totalOnRoadPrice.toLong()}")
+                add("GRAND TOTAL: Rs. ${quotation.totalOnRoadPrice.toLong()}")
                 if (quotation.includeFinance) {
                     add("Down Payment: Rs. ${quotation.downPayment.toLong()}")
                     add("Loan Amount: Rs. ${quotation.loanAmount.toLong()}")
