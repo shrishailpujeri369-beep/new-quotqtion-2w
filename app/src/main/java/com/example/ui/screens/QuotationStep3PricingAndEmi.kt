@@ -42,11 +42,11 @@ fun QuotationStep3PricingAndEmi(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            text = "Vehicle Price Breakup (All Editable)",
+            text = "Vehicle Price Breakup (Separate Editable Heads)",
             style = MaterialTheme.typography.titleMedium
         )
         Text(
-            text = "Enter or verify showroom charges. Optional items can be included or excluded.",
+            text = "Enter each charge under its own heading. Government charges may be fixed or percentage-based; insurance, HSRP and dealer items vary. Verify the actual amount for this vehicle and RTO before sharing.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -71,7 +71,8 @@ fun QuotationStep3PricingAndEmi(
         OutlinedTextField(
             value = draft.roadTaxInput,
             onValueChange = { v -> viewModel.updateDraft { it.copy(roadTaxInput = sanitizeNumberInput(v)) } },
-            label = { Text("Road Tax") },
+            label = { Text("Karnataka Lifetime Road Tax") },
+            supportingText = { Text("Variable: based on applicable Karnataka tax rate, vehicle category and taxable value. Verify before entry; editable.") },
             prefix = { Text("₹ ") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -80,7 +81,8 @@ fun QuotationStep3PricingAndEmi(
         OutlinedTextField(
             value = draft.registrationChargesInput,
             onValueChange = { v -> viewModel.updateDraft { it.copy(registrationChargesInput = sanitizeNumberInput(v)) } },
-            label = { Text("Registration Charges") },
+            label = { Text("Registration Fee") },
+            supportingText = { Text("Government-prescribed fee; generally fixed by vehicle class. Confirm current RTO amount.") },
             prefix = { Text("₹ ") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -89,7 +91,8 @@ fun QuotationStep3PricingAndEmi(
         OutlinedTextField(
             value = draft.hcrpChargesInput,
             onValueChange = { v -> viewModel.updateDraft { it.copy(hcrpChargesInput = sanitizeNumberInput(v)) } },
-            label = { Text("HCRP Charges") },
+            label = { Text("HSRP / Number Plate Charges") },
+            supportingText = { Text("Varies by authorised supplier/OEM and applicable fitment charges. Enter actual amount.") },
             prefix = { Text("₹ ") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -98,7 +101,8 @@ fun QuotationStep3PricingAndEmi(
         OutlinedTextField(
             value = draft.hypothecationChargesInput,
             onValueChange = { v -> viewModel.updateDraft { it.copy(hypothecationChargesInput = sanitizeNumberInput(v)) } },
-            label = { Text("Hypothecation Charge") },
+            label = { Text("Hypothecation Endorsement Fee") },
+            supportingText = { Text("Only when financed. Government fee is prescribed; verify current amount and any separate lender charge.") },
             prefix = { Text("₹ ") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -121,7 +125,7 @@ fun QuotationStep3PricingAndEmi(
         OptionalChargeRow(
             checked = draft.includeInsurance,
             onCheckedChange = { c -> viewModel.updateDraft { it.copy(includeInsurance = c) } },
-            label = "Insurance",
+            label = "Insurance Premium",
             amountInput = draft.insuranceInput,
             onAmountChange = { v -> viewModel.updateDraft { it.copy(insuranceInput = sanitizeNumberInput(v)) } },
             testTag = "price_insurance_input"
@@ -151,7 +155,7 @@ fun QuotationStep3PricingAndEmi(
         OptionalLabeledChargeRow(
             checked = draft.includeOtherCharges,
             onCheckedChange = { c -> viewModel.updateDraft { it.copy(includeOtherCharges = c) } },
-            title = "Other Applicable Charges",
+            title = "Dealer / Documentation Charge (only if applicable)",
             customLabel = draft.otherChargesLabel,
             onCustomLabelChange = { lbl -> viewModel.updateDraft { it.copy(otherChargesLabel = lbl) } },
             amountInput = draft.otherChargesInput,
@@ -162,7 +166,7 @@ fun QuotationStep3PricingAndEmi(
         OptionalLabeledChargeRow(
             checked = draft.includeAdditionalCharges,
             onCheckedChange = { c -> viewModel.updateDraft { it.copy(includeAdditionalCharges = c) } },
-            title = "Additional Optional Charges",
+            title = "Karnataka Welfare Cess / Other Statutory Charge",
             customLabel = draft.additionalChargesLabel,
             onCustomLabelChange = { lbl -> viewModel.updateDraft { it.copy(additionalChargesLabel = lbl) } },
             amountInput = draft.additionalChargesInput,
