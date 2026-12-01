@@ -84,6 +84,25 @@ fun QuotationStep1Vehicle(
     val hasVariantSelection = draft.selectedVariant != null || draft.variantName.isNotBlank()
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Online catalogue + Manual entry",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    text = "If any manufacturer, model, variant or colour is missing, tap Add Missing and enter it manually. Your entry is saved on this phone and you can continue the sale. Internet and catalogue updates are never required to create a quotation.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+        }
         if (draft.editingQuotationId != 0L && draft.manufacturerName.isNotBlank()) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
