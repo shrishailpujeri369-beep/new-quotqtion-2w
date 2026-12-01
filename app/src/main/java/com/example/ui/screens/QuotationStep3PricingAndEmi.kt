@@ -121,7 +121,7 @@ fun QuotationStep3PricingAndEmi(
         OptionalChargeRow(
             checked = draft.includeInsurance,
             onCheckedChange = { c -> viewModel.updateDraft { it.copy(includeInsurance = c) } },
-            label = "Insurance Charges",
+            label = "Insurance",
             amountInput = draft.insuranceInput,
             onAmountChange = { v -> viewModel.updateDraft { it.copy(insuranceInput = sanitizeNumberInput(v)) } },
             testTag = "price_insurance_input"
@@ -131,7 +131,7 @@ fun QuotationStep3PricingAndEmi(
         OptionalChargeRow(
             checked = draft.includeAccessories,
             onCheckedChange = { c -> viewModel.updateDraft { it.copy(includeAccessories = c) } },
-            label = "Accessories (Optional)",
+            label = "Accessories",
             amountInput = draft.accessoriesInput,
             onAmountChange = { v -> viewModel.updateDraft { it.copy(accessoriesInput = sanitizeNumberInput(v)) } },
             testTag = "price_accessories_input"
@@ -141,7 +141,7 @@ fun QuotationStep3PricingAndEmi(
         OptionalChargeRow(
             checked = draft.includeExtendedWarranty,
             onCheckedChange = { c -> viewModel.updateDraft { it.copy(includeExtendedWarranty = c) } },
-            label = "Extended Warranty (Optional)",
+            label = "Extended Warranty",
             amountInput = draft.extendedWarrantyInput,
             onAmountChange = { v -> viewModel.updateDraft { it.copy(extendedWarrantyInput = sanitizeNumberInput(v)) } },
             testTag = "price_warranty_input"
@@ -355,7 +355,7 @@ fun QuotationStep3PricingAndEmi(
                                 val clean = sanitizeNumberInput(v)
                                 viewModel.updateDraft { it.copy(processingFeeInput = clean) }
                             },
-                            label = { Text("Processing Fee (Optional)") },
+                            label = { Text("Finance Processing Fee") },
                             prefix = { Text("₹ ") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
