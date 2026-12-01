@@ -1,7 +1,7 @@
 package com.example.data.remote
 
 object CatalogueFeedConfig {
-    const val GITHUB_OWNER = "shrishailpujeri369"
+    const val GITHUB_OWNER = "shrishailpujeri369-beep"
     const val GITHUB_REPO = "new-quotqtion-2w"
     const val GITHUB_BRANCH = "main"
 
