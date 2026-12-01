@@ -76,6 +76,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
+// Keep catalogue setup non-blocking: dealers can enter the app while sync retries in the background.
+private const val BLOCK_INITIAL_CATALOGUE_SCREEN = false
+
 private enum class MainTab(
     val route: String,
     val label: String,
@@ -218,7 +221,7 @@ fun SvanamMotorsApp(
     val currentRoute = navBackStackEntry?.destination?.route ?: MainTab.HOME.route
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (setupStage != InitialSetupStage.READY) {
+        if (BLOCK_INITIAL_CATALOGUE_SCREEN && setupStage != InitialSetupStage.READY) {
             Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { setupPadding ->
                 Box(
                     modifier = Modifier
