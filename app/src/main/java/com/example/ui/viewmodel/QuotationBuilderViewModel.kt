@@ -78,6 +78,10 @@ data class QuotationDraftState(
 
     // Editable Pricing (stored as string inputs for smooth typing)
     val exShowroomInput: String = "",
+    val roadTaxInput: String = "",
+    val registrationChargesInput: String = "",
+    val hcrpChargesInput: String = "",
+    val hypothecationChargesInput: String = "",
     val includeRto: Boolean = true,
     val rtoInput: String = "",
     val includeInsurance: Boolean = true,
@@ -114,6 +118,10 @@ data class QuotationDraftState(
     val validationError: String? = null
 ) {
     val exShowroomValue: Double get() = IndianCurrencyFormatter.parseAmount(exShowroomInput)
+    val roadTaxValue: Double get() = IndianCurrencyFormatter.parseAmount(roadTaxInput)
+    val registrationChargesValue: Double get() = IndianCurrencyFormatter.parseAmount(registrationChargesInput)
+    val hcrpChargesValue: Double get() = IndianCurrencyFormatter.parseAmount(hcrpChargesInput)
+    val hypothecationChargesValue: Double get() = IndianCurrencyFormatter.parseAmount(hypothecationChargesInput)
     val rtoValue: Double get() = if (includeRto) IndianCurrencyFormatter.parseAmount(rtoInput) else 0.0
     val insuranceValue: Double get() = if (includeInsurance) IndianCurrencyFormatter.parseAmount(insuranceInput) else 0.0
     val accessoriesValue: Double get() = if (includeAccessories) IndianCurrencyFormatter.parseAmount(accessoriesInput) else 0.0
@@ -123,7 +131,8 @@ data class QuotationDraftState(
     val discountValue: Double get() = IndianCurrencyFormatter.parseAmount(discountInput)
 
     val grossTotal: Double
-        get() = exShowroomValue + rtoValue + insuranceValue + accessoriesValue +
+        get() = exShowroomValue + roadTaxValue + registrationChargesValue + hcrpChargesValue +
+            hypothecationChargesValue + rtoValue + insuranceValue + accessoriesValue +
             extendedWarrantyValue + otherChargesValue + additionalChargesValue
 
     val totalOnRoadPrice: Double
@@ -248,6 +257,10 @@ class QuotationBuilderViewModel(application: Application) : AndroidViewModel(app
                 buyerPhotoPermissionGranted = q.buyerPhotoPermissionGranted,
                 buyerPhotoPermissionTimestamp = q.buyerPhotoPermissionTimestamp,
                 exShowroomInput = formatEditableNumber(q.exShowroomPrice),
+                roadTaxInput = formatEditableNumber(q.roadTax),
+                registrationChargesInput = formatEditableNumber(q.registrationCharges),
+                hcrpChargesInput = formatEditableNumber(q.hcrpCharges),
+                hypothecationChargesInput = formatEditableNumber(q.hypothecationCharges),
                 includeRto = q.includeRto,
                 rtoInput = formatEditableNumber(q.rtoCharges),
                 includeInsurance = q.includeInsurance,
@@ -673,6 +686,10 @@ class QuotationBuilderViewModel(application: Application) : AndroidViewModel(app
                     buyerPhotoPermissionGranted = effectivePhotoOption == QuotationPhotoOption.VEHICLE_AND_BUYER && state.buyerPhotoPermissionGranted,
                     buyerPhotoPermissionTimestamp = if (effectivePhotoOption == QuotationPhotoOption.VEHICLE_AND_BUYER) state.buyerPhotoPermissionTimestamp else null,
                     exShowroomPrice = state.exShowroomValue,
+                    roadTax = state.roadTaxValue,
+                    registrationCharges = state.registrationChargesValue,
+                    hcrpCharges = state.hcrpChargesValue,
+                    hypothecationCharges = state.hypothecationChargesValue,
                     includeRto = state.includeRto,
                     rtoCharges = state.rtoValue,
                     includeInsurance = state.includeInsurance,
