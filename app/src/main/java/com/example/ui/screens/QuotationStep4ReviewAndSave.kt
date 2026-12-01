@@ -111,7 +111,7 @@ fun QuotationStep4ReviewAndSave(
                 if (draft.registrationChargesValue > 0) SummaryPriceLine("Registration Charges", draft.registrationChargesValue)
                 if (draft.hcrpChargesValue > 0) SummaryPriceLine("HCRP Charges", draft.hcrpChargesValue)
                 if (draft.hypothecationChargesValue > 0) SummaryPriceLine("Hypothecation Charge", draft.hypothecationChargesValue)
-                if (draft.includeRto) SummaryPriceLine("Previous RTO / Registration Charge", draft.rtoValue)
+                if (draft.rtoValue > 0) SummaryPriceLine("Previously Saved RTO Charge", draft.rtoValue)
                 if (draft.includeInsurance) SummaryPriceLine("Insurance", draft.insuranceValue)
                 if (draft.includeAccessories && draft.accessoriesValue > 0) SummaryPriceLine("Accessories", draft.accessoriesValue)
                 if (draft.includeExtendedWarranty && draft.extendedWarrantyValue > 0) SummaryPriceLine("Extended Warranty", draft.extendedWarrantyValue)
@@ -132,7 +132,7 @@ fun QuotationStep4ReviewAndSave(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "FINAL ON-ROAD AMOUNT",
+                        text = "GRAND TOTAL",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
