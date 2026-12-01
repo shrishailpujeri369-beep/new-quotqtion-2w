@@ -46,6 +46,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,6 +118,7 @@ fun SvanamMotorsApp(
     catalogueViewModel: VehicleCatalogueViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
     val navController = rememberNavController()
@@ -253,32 +261,41 @@ fun SvanamMotorsApp(
                     }
                 },
                 bottomBar = {
-                    if (!useNavRail) {
-                        NavigationBar {
-                            MainTab.entries.forEach { tab ->
-                                val selected = currentRoute == tab.route
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigateToTab(tab) },
-                                    modifier = Modifier.testTag("nav_${tab.route}"),
-                                    icon = {
-                                        val icon = if (selected) tab.selectedIcon else tab.unselectedIcon
-                                        if (tab == MainTab.FOLLOW_UPS && pendingFollowUpCount > 0) {
-                                            BadgedBox(badge = { Badge { Text(pendingFollowUpCount.toString()) } }) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Developer: www.svanamsofts.com",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { uriHandler.openUri("https://www.svanamsofts.com") }
+                                .padding(vertical = 8.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (!useNavRail) {
+                            NavigationBar {
+                                MainTab.entries.forEach { tab ->
+                                    val selected = currentRoute == tab.route
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { navigateToTab(tab) },
+                                        modifier = Modifier.testTag("nav_${tab.route}"),
+                                        icon = {
+                                            val icon = if (selected) tab.selectedIcon else tab.unselectedIcon
+                                            if (tab == MainTab.FOLLOW_UPS && pendingFollowUpCount > 0) {
+                                                BadgedBox(badge = { Badge { Text(pendingFollowUpCount.toString()) } }) {
+                                                    Icon(icon, contentDescription = tab.label)
+                                                }
+                                            } else {
                                                 Icon(icon, contentDescription = tab.label)
                                             }
-                                        } else {
-                                            Icon(icon, contentDescription = tab.label)
+                                        },
+                                        label = {
+                                            Text(text = tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
-                                    },
-                                    label = {
-                                        Text(
-                                            text = tab.label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }
