@@ -45,6 +45,12 @@ data class QuotationEntity(
 
     // Editable Price Breakup (Indian Rupees)
     val exShowroomPrice: Double = 0.0,
+    // Separate Hubli quotation headings; never merge these statutory charges.
+    val roadTax: Double = 0.0,
+    val registrationCharges: Double = 0.0,
+    val hcrpCharges: Double = 0.0,
+    val hypothecationCharges: Double = 0.0,
+    // Legacy RTO fields retained for older saved quotations.
     val includeRto: Boolean = true,
     val rtoCharges: Double = 0.0,
     val includeInsurance: Boolean = true,
