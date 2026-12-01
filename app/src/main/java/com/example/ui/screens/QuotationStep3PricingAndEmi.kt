@@ -67,14 +67,42 @@ fun QuotationStep3PricingAndEmi(
                 .testTag("price_ex_showroom_input")
         )
 
-        // Registration / RTO Charges (Toggleable & Editable)
-        OptionalChargeRow(
-            checked = draft.includeRto,
-            onCheckedChange = { c -> viewModel.updateDraft { it.copy(includeRto = c) } },
-            label = "Registration / RTO Charges",
-            amountInput = draft.rtoInput,
-            onAmountChange = { v -> viewModel.updateDraft { it.copy(rtoInput = sanitizeNumberInput(v)) } },
-            testTag = "price_rto_input"
+        // Separate statutory pricing headings matching the Hubli reference quotation.
+        OutlinedTextField(
+            value = draft.roadTaxInput,
+            onValueChange = { v -> viewModel.updateDraft { it.copy(roadTaxInput = sanitizeNumberInput(v)) } },
+            label = { Text("Road Tax") },
+            prefix = { Text("₹ ") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().testTag("price_road_tax_input")
+        )
+        OutlinedTextField(
+            value = draft.registrationChargesInput,
+            onValueChange = { v -> viewModel.updateDraft { it.copy(registrationChargesInput = sanitizeNumberInput(v)) } },
+            label = { Text("Registration Charges") },
+            prefix = { Text("₹ ") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().testTag("price_registration_input")
+        )
+        OutlinedTextField(
+            value = draft.hcrpChargesInput,
+            onValueChange = { v -> viewModel.updateDraft { it.copy(hcrpChargesInput = sanitizeNumberInput(v)) } },
+            label = { Text("HCRP Charges") },
+            prefix = { Text("₹ ") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().testTag("price_hcrp_input")
+        )
+        OutlinedTextField(
+            value = draft.hypothecationChargesInput,
+            onValueChange = { v -> viewModel.updateDraft { it.copy(hypothecationChargesInput = sanitizeNumberInput(v)) } },
+            label = { Text("Hypothecation Charge") },
+            prefix = { Text("₹ ") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().testTag("price_hypothecation_input")
         )
 
         // Insurance (Toggleable & Editable)
