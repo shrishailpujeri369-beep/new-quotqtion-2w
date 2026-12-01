@@ -1,4 +1,4 @@
-name: Build SVANAM Motors APK
+name: SVANAM Motors Production Build
 
 on:
   push:
@@ -9,10 +9,10 @@ permissions:
   contents: read
 
 jobs:
-  build-debug-apk:
-    name: Build debug APK
+  production:
+    name: Build and verify signed APK + AAB
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -26,13 +26,64 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Prepare production signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64}" ] || [ -z "${STORE_PASSWORD}" ] || [ -z "${KEY_PASSWORD}" ]; then
+            echo "::error::Missing GitHub Actions secrets. Add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD before building."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+          test -s my-upload-key.jks
+          chmod 600 my-upload-key.jks
 
-      - name: Upload APK
+      - name: Build release APK and Android App Bundle
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          gradle :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace
+
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
+      - name: Verify AAB signature
+        run: |
+          set -euo pipefail
+          AAB="$(find app/build/outputs/bundle/release -maxdepth 1 -name '*.aab' -print -quit)"
+          test -n "$AAB"
+          jarsigner -verify -verbose -certs "$AAB"
+
+      - name: Stage clearly named release files
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          AAB="$(find app/build/outputs/bundle/release -maxdepth 1 -name '*.aab' -print -quit)"
+          test -n "$APK" && test -n "$AAB"
+          cp "$APK" release/SVANAM-Motors-Production.apk
+          cp "$AAB" release/SVANAM-Motors-Production.aab
+          sha256sum release/* > release/SHA256SUMS.txt
+
+      - name: Upload signed production APK and AAB
         uses: actions/upload-artifact@v4
         with:
-          name: SVANAM-Motors-debug-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: SVANAM-Motors-Production-APK-AAB
+          path: release/*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f my-upload-key.jks
