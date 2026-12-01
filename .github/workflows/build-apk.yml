@@ -1,4 +1,5 @@
 name: SVANAM Motors Production Build
+run-name: SVANAM Motors signed release - ${{ github.ref_name }}
 
 on:
   push:
