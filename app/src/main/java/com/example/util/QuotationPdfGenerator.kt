@@ -14,6 +14,11 @@ import com.example.data.local.entity.QuotationEntity
 import com.example.data.local.entity.QuotationPhotoOption
 import java.io.File
 import java.io.FileOutputStream
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 
 object QuotationPdfGenerator {
 
@@ -427,7 +432,7 @@ object QuotationPdfGenerator {
                 textAlign = Paint.Align.CENTER
             }
             canvas.drawText(
-                "SVANAM Motors Quotation • Developed by SVANAM SOFTS (6360953674 | Vijayapur) • Not a Tax Invoice",
+                "SVANAM Motors Quotation • Developer: www.svanamsofts.com • Not a Tax Invoice",
                 PAGE_WIDTH / 2f,
                 PAGE_HEIGHT - 16f,
                 footerPaint
@@ -440,6 +445,7 @@ object QuotationPdfGenerator {
             FileOutputStream(outFile).use { fos ->
                 document.writeTo(fos)
             }
+            addDeveloperWebsiteLink(context, outFile)
             Result.success(outFile)
         } catch (e: Exception) {
             // Fallback to pure-Kotlin A4 PDF writer if native PdfDocument is unavailable (e.g., JVM test or OEM issue)
@@ -494,7 +500,7 @@ object QuotationPdfGenerator {
                     add("Indicative Monthly EMI: Rs. ${quotation.calculatedMonthlyEmi.toLong()}")
                 }
                 add("----------------------------------------------------------------------")
-                add("Developed by SVANAM SOFTS | 6360953674 | Vijayapur")
+                add("Developer: www.svanamsofts.com")
             }
 
             fun pdfEscape(s: String): String = s
@@ -539,9 +545,26 @@ object QuotationPdfGenerator {
             pdf.append("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$xrefPos\n%%EOF\n")
 
             FileOutputStream(outFile).use { it.write(pdf.toString().toByteArray(Charsets.US_ASCII)) }
+            addDeveloperWebsiteLink(context, outFile)
             Result.success(outFile)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    private fun addDeveloperWebsiteLink(context: Context, pdfFile: File) {
+        runCatching {
+            PDFBoxResourceLoader.init(context)
+            PDDocument.load(pdfFile).use { pdf ->
+                val page = pdf.getPage(0)
+                val link = PDAnnotationLink().apply {
+                    rectangle = PDRectangle(190f, 8f, 215f, 20f)
+                    action = PDActionURI().apply { uri = "https://www.svanamsofts.com" }
+                    isPrinted = true
+                }
+                page.annotations = page.annotations.apply { add(link) }
+                pdf.save(pdfFile)
+            }
         }
     }
 
